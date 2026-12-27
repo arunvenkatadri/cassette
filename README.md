@@ -46,7 +46,7 @@ uv run cassette --help
 The wheel and source archive of each release are also attached to its
 [GitHub release](https://github.com/arunvenkatadri/cassette/releases).
 
-**Platforms:** CI runs on Linux with Python 3.11 to 3.13, and I used it on Apple-silicon macOS. On Intel (x86_64) macOS the install
+**Platforms:** CI runs on Linux with Python 3.11 to 3.13, and it was also run on Apple-silicon macOS. On Intel (x86_64) macOS the install
 usually fails, because `llvmlite` (a dependency of scanpy via numba) publishes no wheels for it and has to be built from source. Windows
 is untested, and the Codex plugin's MCP config needs `sh`.
 
