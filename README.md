@@ -46,6 +46,10 @@ uv run cassette --help
 The wheel and source archive of each release are also attached to its
 [GitHub release](https://github.com/arunvenkatadri/cassette/releases).
 
+**Platforms:** CI runs on Linux with Python 3.11 to 3.13, and I used it on Apple-silicon macOS. On Intel (x86_64) macOS the install
+usually fails, because `llvmlite` (a dependency of scanpy via numba) publishes no wheels for it and has to be built from source. Windows
+is untested, and the Codex plugin's MCP config needs `sh`.
+
 **PyPI:** the package will be published as `cassette-bio`, but it is **not on PyPI yet**, so `pip install cassette-bio` does not work today.
 This README will say so when it does. The distribution is called `cassette-bio` because the name `cassette` on PyPI belongs to an unrelated
 package (an HTTP record/replay library) that installs a module with the same import name, so do not install both in one environment.
