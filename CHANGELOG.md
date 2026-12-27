@@ -4,7 +4,9 @@ All notable changes to Cassette are recorded here. The format follows [Keep a Ch
 Versions before 1.0 may change the API and the design schema; schema changes come with an upgrade step (see "Design schema" in
 [AGENTS.md](AGENTS.md)).
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-27)
+
+First public release. Install it from GitHub (`pip install "git+https://github.com/arunvenkatadri/cassette@v0.1.0"`); it is not on PyPI yet.
 
 - Design schema v2 (dual guides, target lists, elements, GEM wells, per-field provenance); v1 files still load and `cassette upgrade`
   writes a v2 copy.

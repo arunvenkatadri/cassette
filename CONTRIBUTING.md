@@ -22,3 +22,15 @@ uv run cassette --help
   `scripts/fetch_knowledge_sources.py` with their licence and checksum, and to [docs/data-sources.md](docs/data-sources.md).
 
 By contributing you agree that your contribution is licensed under the Apache License 2.0, as the rest of the project is.
+
+## Releasing (maintainers)
+
+1. Bump `version` in `pyproject.toml` and both `plugin.json` files and the marketplace entry, the `@v<version>` tag in
+   `plugins/cassette/.mcp.json`, `plugins/cassette/.codex.mcp.json` and the README install lines, and date the CHANGELOG entry. A test
+   checks that the plugin configs and the package version agree.
+2. When CI is green on `main`, tag it (`git tag -a v<version>`), push the tag and create a GitHub release with the built wheel and sdist.
+3. PyPI: `.github/workflows/publish.yml` publishes with trusted publishing (no token). Run it by hand from the Actions tab with the tag as
+   input; it needs approval on the `pypi` environment. One-time setup on PyPI, under "Publishing" (a pending publisher until the project
+   exists): project `cassette-bio`, owner `arunvenkatadri`, repository `cassette`, workflow `publish.yml`, environment `pypi`.
+4. After the first upload, change the install lines, the plugin default source and the README note from the GitHub tag to
+   `cassette-bio`.

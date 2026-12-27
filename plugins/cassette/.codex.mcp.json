@@ -2,9 +2,9 @@
   "mcpServers": {
     "cassette": {
       "command": "sh",
-      "args": ["-c", "exec uvx --from \"${CASSETTE_SOURCE:-cassette-bio}\" cassette mcp"],
+      "args": ["-c", "exec uvx --from \"${CASSETTE_SOURCE:-git+https://github.com/arunvenkatadri/cassette@v0.1.0}\" cassette mcp"],
       "env_vars": ["CASSETTE_SOURCE"],
-      "startup_timeout_sec": 60
+      "startup_timeout_sec": 120
     }
   }
 }

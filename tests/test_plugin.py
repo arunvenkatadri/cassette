@@ -63,6 +63,28 @@ def test_public_urls_agree_everywhere():
     assert entry["repository"] == urls["Repository"] == repo
 
 
+def test_default_mcp_source_is_the_pinned_release_tag():
+    """The configs launch the GitHub repo at v<version> (the package is not on PyPI yet); both use the same default."""
+    claude = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"][NAME]
+    codex = json.loads((PLUGIN / ".codex.mcp.json").read_text())["mcpServers"][NAME]
+    pattern = r"\$\{CASSETTE_SOURCE:-([^}]*)\}"
+    (a,) = re.findall(pattern, " ".join(claude["args"]))
+    (b,) = re.findall(pattern, " ".join(codex["args"]))
+    assert a == b == f"git+https://github.com/arunvenkatadri/cassette@v{__version__}"
+
+
+def test_publish_workflow_is_manual_and_uses_trusted_publishing():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "publish.yml").read_text())
+    triggers = wf.get("on", wf.get(True))  # YAML reads a bare `on` as True
+    assert set(triggers) == {"workflow_dispatch"} and triggers["workflow_dispatch"]["inputs"]["tag"]["required"]
+    assert wf["permissions"] == {"contents": "read"}
+    publish = wf["jobs"]["publish"]
+    assert publish["environment"]["name"] == "pypi" and publish["permissions"] == {"id-token": "write"}
+    assert "id-token" not in wf["jobs"]["build"].get("permissions", {})
+    text = (ROOT / ".github" / "workflows" / "publish.yml").read_text()
+    assert "password:" not in text and "secrets." not in text
+
+
 def test_commands_and_skills_present():
     assert not (PLUGIN / "commands").exists(), "commands live in skills/ so Claude Code and Codex share one source"
     assert {p.name for p in (PLUGIN / "skills").iterdir()} == COMMANDS | SKILLS

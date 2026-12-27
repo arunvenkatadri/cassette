@@ -28,17 +28,27 @@ so Cassette can later run alongside [LaminDB](https://lamin.ai) rather than comp
 
 Requires Python 3.11+.
 
+Install from GitHub, pinned to a release tag (needs `git`; the import name and the command are both `cassette`):
+
 ```bash
-pip install cassette-bio          # the import name and the command are both `cassette`
-# or from a checkout:
+pip install "git+https://github.com/arunvenkatadri/cassette@v0.1.0"
+# or with uv, which puts `cassette` on your PATH:
+uv tool install "git+https://github.com/arunvenkatadri/cassette@v0.1.0"
+# or run it once without installing:
+uvx --from "git+https://github.com/arunvenkatadri/cassette@v0.1.0" cassette --help
+# or from a checkout, for development:
 git clone https://github.com/arunvenkatadri/cassette.git
 cd cassette
 uv sync                           # creates .venv with dev dependencies
 uv run cassette --help
 ```
 
-The distribution is `cassette-bio` because the name `cassette` on PyPI belongs to an unrelated package (an HTTP record/replay library) that
-installs a module with the same import name, so do not install both in one environment.
+The wheel and source archive of each release are also attached to its
+[GitHub release](https://github.com/arunvenkatadri/cassette/releases).
+
+**PyPI:** the package will be published as `cassette-bio`, but it is **not on PyPI yet**, so `pip install cassette-bio` does not work today.
+This README will say so when it does. The distribution is called `cassette-bio` because the name `cassette` on PyPI belongs to an unrelated
+package (an HTTP record/replay library) that installs a module with the same import name, so do not install both in one environment.
 
 ## Design files
 
@@ -236,8 +246,8 @@ Paths are resolved relative to the server's working directory.
 
 ```bash
 claude mcp add cassette -- uv run --directory /path/to/cassette cassette mcp
-# or, from PyPI:
-claude mcp add cassette -- uvx --from cassette-bio cassette mcp
+# or, straight from GitHub:
+claude mcp add cassette -- uvx --from git+https://github.com/arunvenkatadri/cassette@v0.1.0 cassette mcp
 ```
 
 **Codex**: install the plugin (see [Codex plugin](#codex-plugin)), or add the server by hand to `~/.codex/config.toml`:
@@ -245,7 +255,7 @@ claude mcp add cassette -- uvx --from cassette-bio cassette mcp
 ```toml
 [mcp_servers.cassette]
 command = "uvx"
-args = ["--from", "cassette-bio", "cassette", "mcp"]
+args = ["--from", "git+https://github.com/arunvenkatadri/cassette@v0.1.0", "cassette", "mcp"]
 # from a checkout: command = "uv", args = ["run", "--directory", "/path/to/cassette", "cassette", "mcp"]
 ```
 
@@ -284,10 +294,10 @@ claude plugin install cassette@cassette
 To install straight from GitHub, use `claude plugin marketplace add arunvenkatadri/cassette` (or `/plugin marketplace add arunvenkatadri/cassette`
 inside a session), then `claude plugin install cassette@cassette`.
 
-The plugin starts the server with `uvx --from cassette-bio cassette mcp`, so it needs
-[uv](https://docs.astral.sh/uv/). To run a local checkout or an unreleased version instead of the PyPI package,
-set `CASSETTE_SOURCE`. The variable accepts anything `uvx --from` takes: a path, a wheel or a git URL
-(`git+https://github.com/arunvenkatadri/cassette`).
+The plugin starts the server with `uvx --from git+https://github.com/arunvenkatadri/cassette@v0.1.0 cassette mcp`, so it needs
+[uv](https://docs.astral.sh/uv/) and `git`. The first start builds the package and can take a while. To run a local checkout or another
+version, set `CASSETTE_SOURCE`. The variable accepts anything `uvx --from` takes: a path, a wheel or a git URL (for example
+`git+https://github.com/arunvenkatadri/cassette` for the latest `main`).
 
 ```bash
 export CASSETTE_SOURCE=/path/to/cassette
@@ -334,10 +344,10 @@ copies the plugin to `~/.codex/plugins/cache/cassette/cassette/<version>/` and a
 `[plugins."cassette@cassette"] enabled = true` to `~/.codex/config.toml`. Codex runs from that copy,
 so after you change the plugin, run `codex plugin remove cassette@cassette` and then add it again.
 
-As with Claude Code, the server starts with `uvx --from "${CASSETTE_SOURCE:-cassette-bio}" cassette mcp`.
+As with Claude Code, the server starts with `uvx --from "${CASSETTE_SOURCE:-git+https://github.com/arunvenkatadri/cassette@v0.1.0}" cassette mcp`.
 Codex does not expand variables in MCP args, so the Codex config wraps the command in `sh -c` (macOS and
 Linux). It also passes `CASSETTE_SOURCE` through with `env_vars`. To use a local checkout instead of the
-PyPI package:
+pinned release:
 
 ```bash
 export CASSETTE_SOURCE=/path/to/cassette

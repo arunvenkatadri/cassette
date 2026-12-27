@@ -4,7 +4,7 @@ Instructions for coding agents (Codex, Claude Code and others) working in this r
 
 ## Project
 
-Cassette (`cassette-bio` on PyPI, imported as `cassette`) curates perturbation-screen data: it validates
+Cassette (distribution `cassette-bio`, not yet on PyPI; imported as `cassette`) curates perturbation-screen data: it validates
 design files, compares screens, makes leakage-safe splits and exports files with provenance. The code is
 in `src/cassette/`. The project name is defined only in `src/cassette/_name.py`.
 
@@ -43,9 +43,12 @@ Claude Code and Codex share one plugin directory. Do not fork it.
   Keep `name`, `version`, `description`, `license`, `keywords`, `homepage` and `repository` identical in both; a test enforces this, and also
   that the marketplace entry and `[project.urls]` in `pyproject.toml` give the same URLs.
 - There are two MCP configs. Both launch the same `cassette mcp` server:
-  - `.mcp.json` (Claude Code) expands `${CASSETTE_SOURCE:-cassette-bio}` itself.
+  - `.mcp.json` (Claude Code) expands `${CASSETTE_SOURCE:-git+https://github.com/arunvenkatadri/cassette@v<version>}` itself.
   - `.codex.mcp.json` (Codex) uses `sh -c`, because Codex does not expand variables in args. It also
     passes `CASSETTE_SOURCE` through `env_vars`.
+  - The default source is the GitHub repository pinned to the release tag, because the package is not on PyPI yet. A test checks that
+    both configs use the same default and that its tag is `v` + the package version. When you bump the version, bump the tag in both
+    configs and in the README install lines. Once `cassette-bio` is on PyPI, switch the default to `cassette-bio==<version>`.
 - The marketplace is `.claude-plugin/marketplace.json` at the repo root. Codex reads this file too.
 - If you add an MCP tool, list it in the README table. Skills may refer only to tools that exist;
   `test_referenced_tools_exist` enforces this.

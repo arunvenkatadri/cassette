@@ -13,7 +13,7 @@ DISPLAY_NAME = "Cassette"
 """Name used in prose and reports."""
 
 DISTRIBUTION = "cassette-bio"
-"""PyPI distribution name (``pip install cassette-bio``)."""
+"""Distribution name (``cassette-bio``; the package is not on PyPI yet, so install from GitHub)."""
 
 SLUG = NAME
 """Identifier-safe form, used for AnnData ``uns`` keys and JSON keys."""
