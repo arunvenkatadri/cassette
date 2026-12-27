@@ -1,0 +1,59 @@
+[project]
+name = "cassette-bio"
+version = "0.1.0"
+description = "Perturbation-screen (Perturb-seq / CRISPR screen) data curation: design schema, validation, comparability notes, leakage-safe splits, provenance-tracked export and an MCP server."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+authors = [{ name = "Cassette contributors" }]
+keywords = ["perturb-seq", "crispr", "single-cell", "anndata", "mcp", "curation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "anndata>=0.10",
+    "h5py>=3.8",
+    "scanpy>=1.10",
+    "pandas>=2.1",
+    "numpy>=1.26",
+    "pyarrow>=14",
+    "pydantic>=2.6",
+    "scikit-learn>=1.3",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "mcp>=2.4,<3",
+]
+
+[project.urls]
+Homepage = "https://github.com/arunvenkatadri/cassette"
+Repository = "https://github.com/arunvenkatadri/cassette"
+Documentation = "https://github.com/arunvenkatadri/cassette#readme"
+Issues = "https://github.com/arunvenkatadri/cassette/issues"
+Changelog = "https://github.com/arunvenkatadri/cassette/blob/main/CHANGELOG.md"
+
+[project.scripts]
+cassette = "cassette.cli:main"
+cassette-mcp = "cassette.mcp_server:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "pyyaml>=6"]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cassette"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]

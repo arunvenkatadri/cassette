@@ -1,0 +1,4 @@
+guide_id,target_gene,perturbation_type,dose,dose_unit,timepoint,cell_line,replicate,sequencing_run_id
+dex_1uM,NR3C1,compound,1,uM,24h,A549,1,RUN1
+dex_10uM,NR3C1,compound,10,,24h,A549,1,RUN1
+dmso,DMSO,control,,,24h,A549,1,RUN1

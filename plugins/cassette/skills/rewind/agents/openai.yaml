@@ -1,0 +1,7 @@
+# Codex metadata. Claude Code ignores this file and uses disable-model-invocation in SKILL.md instead.
+interface:
+  display_name: "Rewind"
+  short_description: "Trace an exported dataset back to its inputs"
+policy:
+  # Run only when asked for by name ($cassette:rewind), like a slash command.
+  allow_implicit_invocation: false

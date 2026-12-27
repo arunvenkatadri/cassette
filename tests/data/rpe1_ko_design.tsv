@@ -1,0 +1,13 @@
+sgRNA	gene	modality	MOI	time	cell line	donor	rep	library	seq_run	chemistry
+MYC_ko1	MYC	knockout	5	96h	RPE1		1	poolB	RUN11	10x 5p v2
+TP53_ko1	TP53	knockout	5	96h	RPE1		1	poolB	RUN11	10x 5p v2
+KLF1_ko1	KLF1	knockout	5	96h	RPE1		1	poolB	RUN11	10x 5p v2
+CDK4_ko1	CDK4	knockout	5	96h	RPE1		1	poolB	RUN11	10x 5p v2
+RB1_ko1	RB1	knockout	5	96h	RPE1		1	poolB	RUN11	10x 5p v2
+NT_ko1	non-targeting	control	5	96h	RPE1		1	poolB	RUN11	10x 5p v2
+MYC_ko1	MYC	knockout	5	96h	RPE1		2	poolB	RUN11	10x 5p v2
+TP53_ko1	TP53	knockout	5	96h	RPE1		2	poolB	RUN11	10x 5p v2
+KLF1_ko1	KLF1	knockout	5	96h	RPE1		2	poolB	RUN11	10x 5p v2
+CDK4_ko1	CDK4	knockout	5	96h	RPE1		2	poolB	RUN11	10x 5p v2
+RB1_ko1	RB1	knockout	5	96h	RPE1		2	poolB	RUN11	10x 5p v2
+NT_ko1	non-targeting	control	5	96h	RPE1		2	poolB	RUN11	10x 5p v2

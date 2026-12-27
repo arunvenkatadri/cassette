@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cassette": {
+      "command": "uvx",
+      "args": ["--from", "${CASSETTE_SOURCE:-cassette-bio}", "cassette", "mcp"]
+    }
+  }
+}

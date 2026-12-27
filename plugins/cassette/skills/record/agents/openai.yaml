@@ -1,0 +1,7 @@
+# Codex metadata. Claude Code ignores this file and uses disable-model-invocation in SKILL.md instead.
+interface:
+  display_name: "Record"
+  short_description: "Validate a screen design file line by line"
+policy:
+  # Run only when asked for by name ($cassette:record), like a slash command.
+  allow_implicit_invocation: false

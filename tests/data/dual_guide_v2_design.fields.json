@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "fields": {
+    "moi": {"status": "curated", "source": "paper: transduced at low MOI, no number given"},
+    "cell_line": {"status": "curated", "source": "paper: i3N line derived from WTC11"},
+    "timepoint": {"status": "guessed", "source": "secondary source, not checked against the paper"},
+    "gem_well": {"status": "inferred", "source": "10x gem group in the barcode suffix"}
+  }
+}

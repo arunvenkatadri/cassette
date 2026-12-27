@@ -1,0 +1,10 @@
+schema_version,guide_id,guides,targets,target_element,perturbation_type,control_type,moi,timepoint,timepoint_provenance,cell_line,cell_type,replicate,gem_well,sequencing_run_id,pool_id,protocol,guide_assignment,n_cells
+2,GATA1_P1,GATA1_a;GATA1_b,GATA1,P1,CRISPRi,,low,7d,guessed,WTC11,iPSC-induced neuron,1,gem1,RUN01,poolV2,10x 3p v3 CROP-seq,single,120
+2,GATA1_P2,GATA1_c;GATA1_d,GATA1,P2,CRISPRi,,low,7d,guessed,WTC11,iPSC-induced neuron,1,gem1,RUN01,poolV2,10x 3p v3 CROP-seq,single,110
+2,MYC_P1P2,MYC_a;MYC_b,MYC,P1P2,CRISPRi,,low,7d,guessed,WTC11,iPSC-induced neuron,1,gem2,RUN01,poolV2,10x 3p v3 CROP-seq,single,100
+2,MYC_P1P2,MYC_a;MYC_b,MYC,P1P2,CRISPRi,,low,7d,guessed,WTC11,iPSC-induced neuron,1,gem2,RUN01,poolV2,10x 3p v3 CROP-seq,multiplet,30
+2,KLF1_SET,KLF1_a;SET_a,KLF1;SET,,CRISPRi,,low,7d,guessed,WTC11,iPSC-induced neuron,1,gem2,RUN01,poolV2,10x 3p v3 CROP-seq,single,90
+2,TP53_P1,TP53_a;TP53_b,TP53,P1,CRISPRi,,low,7d,guessed,WTC11,iPSC-induced neuron,2,gem3,RUN02,poolV2,10x 3p v3 CROP-seq,single,80
+2,TP53_P1,TP53_a;TP53_b,TP53,P1,CRISPRi,,low,7d,guessed,WTC11,iPSC-induced neuron,2,gem3,RUN02,poolV2,10x 3p v3 CROP-seq,unassigned,20
+2,NT_1,NT_a;NT_b,non-targeting,,control,,low,7d,guessed,WTC11,iPSC-induced neuron,1,gem1,RUN01,poolV2,10x 3p v3 CROP-seq,single,150
+2,SAFE_1,AAVS1_a;AAVS1_b,AAVS1,,CRISPRi,safe_targeting,low,7d,guessed,WTC11,iPSC-induced neuron,2,gem3,RUN02,poolV2,10x 3p v3 CROP-seq,single,140

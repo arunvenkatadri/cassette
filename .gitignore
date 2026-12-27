@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+/data/
+.DS_Store
+.env
+.ruff_cache/
+# outputs of the docs examples
+/demo/
+/results/example_ridge/
+/results/replay/
+/results/mine/

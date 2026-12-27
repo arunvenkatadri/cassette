@@ -1,0 +1,16 @@
+{
+  "name": "cassette",
+  "description": "Cassette: perturbation-screen curation tools for Claude Code and Codex",
+  "owner": { "name": "Cassette contributors" },
+  "plugins": [
+    {
+      "name": "cassette",
+      "source": "./plugins/cassette",
+      "description": "Validate, compare, split and export perturbation-screen data with provenance.",
+      "version": "0.1.0",
+      "category": "science",
+      "homepage": "https://github.com/arunvenkatadri/cassette",
+      "repository": "https://github.com/arunvenkatadri/cassette"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+guide_id	target_gene	perturbation_type	moi	timepoint	cell_line	replicate	well	pool_id
+MYC_g1	MYC	CRISPRi	0.3	7d	K562	1	A01	poolA
+	GATA1	CRISPRi	0.3	7d	K562	1	A02	poolA
+TP53_g1	TP53	crispr-magic	0.3	7d	K562	1	A03	poolA
+KLF1_g1	KLF1	CRISPRi	-1	7d	K562	1	A04	poolA
+TAL1_g1	TAL1	CRISPRi	0.3	sometime	K562	0	Z99	poolA
+SPI1_g1	SPI1	CRISPRi	0.3		K562	1	A06	poolA

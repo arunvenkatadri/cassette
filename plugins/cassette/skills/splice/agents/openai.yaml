@@ -1,0 +1,7 @@
+# Codex metadata. Claude Code ignores this file and uses disable-model-invocation in SKILL.md instead.
+interface:
+  display_name: "Splice"
+  short_description: "Make leakage-safe train/val/test splits"
+policy:
+  # Run only when asked for by name ($cassette:splice), like a slash command.
+  allow_implicit_invocation: false
