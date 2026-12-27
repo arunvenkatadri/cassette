@@ -3,9 +3,28 @@
   "displayName": "Cassette",
   "version": "0.1.0",
   "description": "Curate perturbation-screen data (Perturb-seq / CRISPR screens): validate design files, compare screens before pooling, make leakage-safe splits, and export with a provenance manifest.",
-  "author": { "name": "Cassette contributors" },
+  "author": {
+    "name": "Cassette contributors"
+  },
   "license": "Apache-2.0",
   "homepage": "https://github.com/arunvenkatadri/cassette",
   "repository": "https://github.com/arunvenkatadri/cassette",
-  "keywords": ["perturb-seq", "crispr", "single-cell", "anndata", "curation", "provenance"]
+  "keywords": [
+    "perturb-seq",
+    "crispr",
+    "single-cell",
+    "anndata",
+    "curation",
+    "provenance"
+  ],
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette/README.md",
+  "supportUrl": "https://github.com/arunvenkatadri/cassette/issues",
+  "privacyPolicyUrl": "https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette/PRIVACY.md",
+  "network": {
+    "hosts": [
+      "pypi.org",
+      "files.pythonhosted.org"
+    ]
+  }
 }

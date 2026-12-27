@@ -1,13 +1,16 @@
 """The plugin in plugins/cassette, shared by Claude Code and Codex: structure, consistency with the server,
-and that both MCP configs start."""
+that both MCP configs start, and that the Claude bundle keeps to the Claude plugin directory's packaging rules."""
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
-import os
+import struct
 import subprocess
+import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -63,14 +66,14 @@ def test_public_urls_agree_everywhere():
     assert entry["repository"] == urls["Repository"] == repo
 
 
-def test_default_mcp_source_is_the_pinned_release_tag():
-    """The configs launch the GitHub repo at v<version> (the package is not on PyPI yet); both use the same default."""
-    claude = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"][NAME]
+def test_codex_default_source_is_the_pinned_release_tag():
+    """Codex launches the GitHub repo at v<version> (the package is not on PyPI yet); CASSETTE_SOURCE overrides it.
+    The Claude Code config does not use this: it runs the vendored, locked bundle (see test_claude_bundle_*)."""
     codex = json.loads((PLUGIN / ".codex.mcp.json").read_text())["mcpServers"][NAME]
-    pattern = r"\$\{CASSETTE_SOURCE:-([^}]*)\}"
-    (a,) = re.findall(pattern, " ".join(claude["args"]))
-    (b,) = re.findall(pattern, " ".join(codex["args"]))
-    assert a == b == f"git+https://github.com/arunvenkatadri/cassette@v{__version__}"
+    (default,) = re.findall(r"\$\{CASSETTE_SOURCE:-([^}]*)\}", " ".join(codex["args"]))
+    assert default == f"git+https://github.com/arunvenkatadri/cassette@v{__version__}"
+    claude = (PLUGIN / ".mcp.json").read_text()
+    assert "CASSETTE_SOURCE" not in claude and "uvx" not in claude and "git+" not in claude
 
 
 def test_publish_workflow_is_manual_and_uses_trusted_publishing():
@@ -124,11 +127,17 @@ def test_compare_skill_never_pools_silently():
     assert "Never pool silently" in text
 
 
-def _claude_server_params() -> StdioServerParameters:
-    cfg = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"][NAME]
-    args = [re.sub(r"\$\{CASSETTE_SOURCE:-[^}]*\}", str(ROOT), a) for a in cfg["args"]]
-    # uvx caches its environment and does not notice source edits; force a rebuild of this checkout.
-    return StdioServerParameters(command=cfg["command"], args=["--refresh-package", "cassette-bio", *args])
+def _claude_server_params(tmp_path: Path) -> tuple[StdioServerParameters, Path]:
+    """The exact command from .mcp.json, run from a copy of the plugin folder in a separate project folder, the way Claude
+    Code does it: ${CLAUDE_PLUGIN_ROOT} substituted, working directory elsewhere, CLAUDE_PROJECT_DIR set."""
+    root = tmp_path / "plugin"
+    shutil.copytree(PLUGIN, root, ignore=shutil.ignore_patterns(".venv", "__pycache__"))
+    project = tmp_path / "project"
+    project.mkdir()
+    cfg = json.loads((root / ".mcp.json").read_text())["mcpServers"][NAME]
+    args = [a.replace("${CLAUDE_PLUGIN_ROOT}", str(root)) for a in cfg["args"]]
+    env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "CLAUDE_PROJECT_DIR": str(project)}
+    return StdioServerParameters(command=cfg["command"], args=args, env=env, cwd=tmp_path), project
 
 
 def _codex_server_params() -> StdioServerParameters:
@@ -140,18 +149,30 @@ def _codex_server_params() -> StdioServerParameters:
     return StdioServerParameters(command=cfg["command"], args=args, env=env)
 
 
-@pytest.mark.skipif(shutil.which("uvx") is None, reason="uvx not installed")
-@pytest.mark.parametrize("params", [_claude_server_params, _codex_server_params], ids=["claude", "codex"])
-async def test_plugin_mcp_config_starts_server(params, good_design):
-    """Run the exact command from each MCP config (with CASSETTE_SOURCE = this checkout)."""
-    async with stdio_client(params()) as (read, write):
+async def _exercise(params: StdioServerParameters, design_arg: str) -> None:
+    async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             init = await session.initialize()
             assert init.server_info.name == NAME
             names = {t.name for t in (await session.list_tools()).tools}
             assert {"validate_design", "compare_screens", "make_splits", "export", "trace_provenance"} <= names
-            result = await session.call_tool("validate_design", {"path": str(good_design)})
+            result = await session.call_tool("validate_design", {"path": design_arg})
             assert json.loads(result.content[0].text)["ok"] is True
+
+
+@pytest.mark.skipif(shutil.which("uv") is None, reason="uv not installed")
+async def test_claude_mcp_config_starts_bundled_server(tmp_path, good_design):
+    """Claude Code config: locked, vendored server. A relative path resolves against CLAUDE_PROJECT_DIR."""
+    params, project = _claude_server_params(tmp_path)
+    shutil.copy(good_design, project / "design.csv")
+    await _exercise(params, "design.csv")
+    assert not (tmp_path / "plugin" / ".venv").exists(), "--isolated must not leave an environment in the plugin folder"
+
+
+@pytest.mark.skipif(shutil.which("uvx") is None, reason="uvx not installed")
+async def test_codex_mcp_config_starts_server(good_design):
+    """Codex config, run as written with CASSETTE_SOURCE = this checkout."""
+    await _exercise(_codex_server_params(), str(good_design))
 
 
 @pytest.mark.skipif(shutil.which("codex") is None, reason="Codex CLI not installed")
@@ -178,3 +199,179 @@ def test_claude_plugin_validate(target):
     proc = subprocess.run(["claude", "plugin", "validate", str(target)], capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "Validation passed" in proc.stdout
+
+
+@pytest.mark.skipif(shutil.which("claude") is None, reason="Claude Code CLI not installed")
+def test_claude_plugin_validate_directory_profile():
+    """The subset of the plugin directory's checks that Claude Code can run locally (needs Claude Code >= 2.1.305)."""
+    cmd = ["claude", "plugin", "validate", str(PLUGIN), "--profile", "directory", "--strict"]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    if "unknown option" in proc.stderr + proc.stdout:
+        pytest.skip("this Claude Code has no --profile directory")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+# --- the Claude Code bundle: packaging rules of the Claude plugin directory --------------------------------------
+# (https://claude.com/docs/plugins/pre-submission-checklist). These test our own folder, not the directory's scanner.
+
+KIB = 1024
+IMAGE_SUFFIXES = {".png"}
+
+
+def _bundle_files() -> list[Path]:
+    return sorted(p for p in PLUGIN.rglob("*") if p.is_file() and "__pycache__" not in p.parts and ".venv" not in p.parts)
+
+
+def test_bundle_is_in_sync_with_source():
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_plugin_bundle.py"), "--check"], capture_output=True, text=True
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr + "\nrun: python scripts/build_plugin_bundle.py"
+
+
+def test_bundle_dependencies_are_a_subset_of_the_package_dependencies():
+    def name(requirement: str) -> str:
+        return re.match(r"[A-Za-z0-9_.-]+", requirement).group(0).lower().replace("_", "-")
+
+    bundle = tomllib.loads((PLUGIN / "pyproject.toml").read_text())["project"]["dependencies"]
+    package = {name(r) for r in tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]}
+    for dep in bundle:
+        assert name(dep) in package, f"{dep} is not a dependency of the package"
+        assert "@" not in dep, "no URL dependencies in the bundle"
+
+
+def test_bundle_pyproject_follows_lockfile_rules():
+    cfg = tomllib.loads((PLUGIN / "pyproject.toml").read_text())
+    assert "build-system" not in cfg and "tool" not in cfg
+    assert "dynamic" not in cfg["project"]
+    assert "requires-python" in cfg["project"]
+    text = (PLUGIN / "pyproject.toml").read_text()
+    assert "file:" not in text and "git+" not in text and "path =" not in text
+    server = (PLUGIN / "server.py").read_text()
+    assert "# /// script" not in server
+
+
+def test_bundle_lockfile_uses_only_pypi_wheels():
+    lock = tomllib.loads((PLUGIN / "uv.lock").read_text())
+    assert lock["version"] >= 1
+    for pkg in lock["package"]:
+        if pkg["source"].get("virtual") == "." or pkg["source"].get("editable") == ".":
+            continue  # the bundle project itself
+        assert pkg["source"].get("registry") == "https://pypi.org/simple", pkg["name"]
+        assert pkg.get("wheels"), f"{pkg['name']} has no wheel in uv.lock"
+        for wheel in pkg["wheels"]:
+            assert wheel["url"].startswith("https://files.pythonhosted.org/"), wheel["url"]
+            assert wheel["hash"].startswith("sha256:")
+
+
+def test_bundle_mcp_config_is_the_canonical_locked_launch():
+    cfg = json.loads((PLUGIN / ".mcp.json").read_text())
+    assert set(cfg) == {"mcpServers"} and set(cfg["mcpServers"]) == {NAME}
+    server = cfg["mcpServers"][NAME]
+    assert set(server) == {"command", "args"}, "no env: nothing may set PATH, UV_*, PYTHON* or similar"
+    root = "${CLAUDE_PLUGIN_ROOT}"
+    assert server["command"] == "uv"
+    assert server["args"] == [
+        "run", "--directory", root, "--project", root,
+        "--frozen", "--isolated", "--no-dev", "--no-build", "--no-config", "--no-python-downloads",
+        f"{root}/server.py",
+    ]  # fmt: skip
+
+
+def test_bundle_has_no_stray_environment_or_build_files():
+    forbidden = {
+        ".python-version", ".venv", "requirements.txt", "setup.py", "setup.cfg", "Dockerfile", "uv.toml",
+        ".npmrc", ".yarnrc", ".yarnrc.yml", ".bunfig.toml", "bunfig.toml", ".DS_Store", ".gitmodules", ".gitattributes",
+    }  # fmt: skip
+    for path in PLUGIN.rglob("*"):
+        if "__pycache__" in path.parts:
+            continue  # Python writes these when the server runs from a checkout; git-ignored, never committed
+        assert path.name not in forbidden, path
+        assert not path.is_symlink(), path
+
+
+def test_bundle_size_and_file_types():
+    files = _bundle_files()
+    assert len(files) <= 512, f"{len(files)} files; the directory holds a plugin with more than 512 for review"
+    for path in files:
+        size = path.stat().st_size
+        if path.suffix in IMAGE_SUFFIXES:
+            assert size < 2 * KIB * KIB, path  # listing icon: under 2 MB
+        else:
+            assert size < 256 * KIB, f"{path.relative_to(PLUGIN)} is {size} bytes; 256 KiB is the limit for one file"
+            path.read_text()  # text only: must decode as UTF-8
+    assert {p.suffix for p in files if p.suffix in IMAGE_SUFFIXES} <= IMAGE_SUFFIXES
+
+
+def test_bundle_lockfile_has_headroom():
+    """uv.lock is the file closest to the 256 KiB limit; adding a dependency can push it over."""
+    size = (PLUGIN / "uv.lock").stat().st_size
+    assert size < 256 * KIB - 4 * KIB, f"uv.lock is {size} bytes; limit is {256 * KIB}; drop a dependency before adding one"
+
+
+def test_bundle_icon_is_a_square_png_within_limits():
+    manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
+    icon = (PLUGIN / manifest["icon"]).resolve()
+    assert icon.is_relative_to(PLUGIN.resolve()) and icon.suffix == ".png"
+    data = icon.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR"
+    width, height = struct.unpack(">II", data[16:24])
+    assert width == height and 512 <= width <= 2048
+    assert len(data) < 2 * KIB * KIB
+
+
+def test_bundle_has_license_and_readme_for_the_directory():
+    assert "Apache License" in (PLUGIN / "LICENSE").read_text()
+    assert (PLUGIN / "LICENSE").read_text() == (ROOT / "LICENSE").read_text()
+    readme = (PLUGIN / "README.md").read_text()
+    prose = re.sub(r"```.*?```", "", readme, flags=re.S)
+    assert len(prose.split()) >= 40
+    # The README must disclose what the plugin runs, fetches and touches.
+    for needle in ("pypi.org", "files.pythonhosted.org", "no sandbox", "uv.lock"):
+        assert needle in readme, needle
+    manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
+    assert set(manifest["network"]["hosts"]) == {"pypi.org", "files.pythonhosted.org"}
+    for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl"):
+        assert manifest[key].startswith("https://github.com/arunvenkatadri/cassette")
+
+
+def test_bundle_code_makes_no_network_calls():
+    """Cassette's own code (the vendored copy) uses no HTTP or socket client; only uv fetches packages."""
+    banned = re.compile(r"\b(urllib|requests|httpx|aiohttp|http\.client|socket|urlopen|ftplib|smtplib)\b")
+    for path in [PLUGIN / "server.py", *(PLUGIN / "cassette").glob("*.py")]:
+        assert not banned.search(path.read_text()), path
+
+
+def test_bundle_has_no_cli_or_dataset_scripts():
+    names = {p.name for p in (PLUGIN / "cassette").iterdir() if p.suffix == ".py"}
+    assert "cli.py" not in names and "propose" not in {p.name for p in (PLUGIN / "cassette").iterdir()}
+
+
+def test_missing_scanpy_gives_an_actionable_error(tmp_path, monkeypatch):
+    """The bundle omits scanpy; reading 10x/loom/mtx must then say what to do, not fail with a bare ImportError."""
+    from cassette.io import read_anndata
+
+    monkeypatch.setitem(sys.modules, "scanpy", None)  # makes `import scanpy` raise ImportError
+    with pytest.raises(ValueError, match=r"needs scanpy.*convert the file to \.h5ad"):
+        read_anndata(tmp_path / "sample.h5")
+
+
+def test_export_records_the_package_version_when_not_installed(monkeypatch):
+    """In the bundle cassette-bio is not an installed distribution; the manifest must still carry its version."""
+    from importlib import metadata
+
+    import importlib
+
+    from cassette._name import DISTRIBUTION
+
+    export_module = importlib.import_module("cassette.export")  # `cassette.export` the name is the function
+
+    real = metadata.version
+
+    def fake(name):
+        if name == DISTRIBUTION:
+            raise metadata.PackageNotFoundError(name)
+        return real(name)
+
+    monkeypatch.setattr(export_module, "version", fake)
+    assert export_module.software_versions()[DISTRIBUTION] == __version__

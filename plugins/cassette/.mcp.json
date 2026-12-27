@@ -1,8 +1,14 @@
 {
   "mcpServers": {
     "cassette": {
-      "command": "uvx",
-      "args": ["--from", "${CASSETTE_SOURCE:-git+https://github.com/arunvenkatadri/cassette@v0.1.0}", "cassette", "mcp"]
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory", "${CLAUDE_PLUGIN_ROOT}",
+        "--project", "${CLAUDE_PLUGIN_ROOT}",
+        "--frozen", "--isolated", "--no-dev", "--no-build", "--no-config", "--no-python-downloads",
+        "${CLAUDE_PLUGIN_ROOT}/server.py"
+      ]
     }
   }
 }

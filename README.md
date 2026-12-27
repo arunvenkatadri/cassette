@@ -298,18 +298,16 @@ claude plugin install cassette@cassette
 To install straight from GitHub, use `claude plugin marketplace add arunvenkatadri/cassette` (or `/plugin marketplace add arunvenkatadri/cassette`
 inside a session), then `claude plugin install cassette@cassette`.
 
-The plugin starts the server with `uvx --from git+https://github.com/arunvenkatadri/cassette@v0.1.0 cassette mcp`, so it needs
-[uv](https://docs.astral.sh/uv/) and `git`. The first start builds the package and can take a while. To run a local checkout or another
-version, set `CASSETTE_SOURCE`. The variable accepts anything `uvx --from` takes: a path, a wheel or a git URL (for example
-`git+https://github.com/arunvenkatadri/cassette` for the latest `main`).
-
-```bash
-export CASSETTE_SOURCE=/path/to/cassette
-# Build the env once. Repeat after changing the source, because uvx caches its environment.
-# A cold build can take longer than Claude Code waits for an MCP server to start.
-uvx --refresh-package cassette-bio --from "$CASSETTE_SOURCE" cassette --version
-claude
-```
+The Claude Code plugin does not install the `cassette` package. It carries a copy of the core modules (everything except the
+command-line tool and the proposer) and a lockfile, and starts the server with
+`uv run --frozen --isolated --no-dev --no-build --no-config --no-python-downloads server.py` inside the plugin folder. That is the
+launch form the Claude plugin directory requires: the code that runs is in the plugin, and its dependencies are fixed by a committed
+`uv.lock`. It needs [uv](https://docs.astral.sh/uv/) (no `git`). The first start downloads about 125 MB of wheels from PyPI and
+can take a minute or more. The plugin reads `.h5ad` and design files only (no 10x `.h5`, loom or mtx: it leaves out scanpy); the
+full package reads those. What it fetches and touches is listed in the [plugin README](plugins/cassette/README.md).
+`scripts/build_plugin_bundle.py` regenerates the copy from `src/cassette/`, and a test fails when it is stale. `CASSETTE_SOURCE` applies to the
+[Codex plugin](#codex-plugin) only; to run a different version of the server under Claude Code, add it by hand with `claude mcp add`
+(see [MCP server](#mcp-server)).
 
 **Try it without installing:** `claude --plugin-dir ./plugins/cassette`. Check it with
 `claude plugin validate .` and `claude mcp list`. The second should show `plugin:cassette:cassette ... ✔ Connected`.
@@ -348,7 +346,7 @@ copies the plugin to `~/.codex/plugins/cache/cassette/cassette/<version>/` and a
 `[plugins."cassette@cassette"] enabled = true` to `~/.codex/config.toml`. Codex runs from that copy,
 so after you change the plugin, run `codex plugin remove cassette@cassette` and then add it again.
 
-As with Claude Code, the server starts with `uvx --from "${CASSETTE_SOURCE:-git+https://github.com/arunvenkatadri/cassette@v0.1.0}" cassette mcp`.
+The Codex config starts the server with `uvx --from "${CASSETTE_SOURCE:-git+https://github.com/arunvenkatadri/cassette@v0.1.0}" cassette mcp`.
 Codex does not expand variables in MCP args, so the Codex config wraps the command in `sh -c` (macOS and
 Linux). It also passes `CASSETTE_SOURCE` through with `env_vars`. To use a local checkout instead of the
 pinned release:

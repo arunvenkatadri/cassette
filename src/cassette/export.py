@@ -22,6 +22,7 @@ from typing import Any, Literal
 import anndata as ad
 import pandas as pd
 
+from . import __version__
 from ._name import DISTRIBUTION, MANIFEST_SUFFIX, NAME, SLUG
 from .io import load_screen, read_anndata, screen_from_anndata, screen_kind
 from .schema import SCHEMA_VERSION
@@ -49,7 +50,7 @@ def software_versions() -> dict[str, str | None]:
         try:
             versions[pkg] = version(pkg)
         except PackageNotFoundError:
-            versions[pkg] = None
+            versions[pkg] = __version__ if pkg == DISTRIBUTION else None
     return versions
 
 

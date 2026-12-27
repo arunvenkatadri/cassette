@@ -4,6 +4,14 @@ All notable changes to Cassette are recorded here. The format follows [Keep a Ch
 Versions before 1.0 may change the API and the design schema; schema changes come with an upgrade step (see "Design schema" in
 [AGENTS.md](AGENTS.md)).
 
+## Unreleased
+
+- Claude Code plugin reworked to meet the packaging rules of the Claude plugin directory: it now runs a vendored copy of the core modules from
+  a committed `uv.lock` (`uv run --frozen ...`) instead of `uvx --from git+...`; it ships its own README, LICENSE, NOTICE, privacy notes and
+  an icon, and declares its network hosts. The plugin reads `.h5ad` and design files only (scanpy is not bundled). `CASSETTE_SOURCE` now applies to
+  the Codex plugin only. `scripts/build_plugin_bundle.py` regenerates the copy. See [docs/directory-submission.md](docs/directory-submission.md).
+- Manifests record the `cassette-bio` version when the package is not installed (the plugin copy).
+
 ## 0.1.0 (2026-12-27)
 
 First public release. Install it from GitHub (`pip install "git+https://github.com/arunvenkatadri/cassette@v0.1.0"`); it is not on PyPI yet.
