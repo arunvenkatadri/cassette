@@ -4,7 +4,7 @@ All notable changes to Cassette are recorded here. The format follows [Keep a Ch
 Versions before 1.0 may change the API and the design schema; schema changes come with an upgrade step (see "Design schema" in
 [AGENTS.md](AGENTS.md)).
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-12-30)
 
 - `cassette-bio` is on PyPI (0.1.0 was uploaded from the `v0.1.0` tag). The README, the MCP examples and the full plugin now install from PyPI
   instead of the GitHub tag: `pip install cassette-bio`, `uvx --from cassette-bio cassette ...`, and the plugin launcher defaults to
@@ -13,8 +13,8 @@ Versions before 1.0 may change the API and the design schema; schema changes com
   command line. It is written to pass the Claude plugin directory for an organisation that is not Verified (the directory accepts local MCP
   servers, scripts and package files only from Verified organisations). Each skill checks that `cassette` is installed and otherwise
   links to the PyPI page. The marketplace now lists both plugins. `scripts/check_directory_bundle.py` checks the folder against the directory's rules.
-- Plugin README, PRIVACY notes and listing fields (documentation, support and privacy URLs, network hosts) for the full plugin, and an original
-  placeholder icon for the skills plugin.
+- Plugin README, PRIVACY notes and listing fields (documentation, support and privacy URLs, network hosts) for the full plugin, and the project icon
+  in both plugins.
 - `docs/directory-submission.md`: the portal's actual rules, listing text and the steps for the owner. `design/icons/` holds four icon candidates.
 
 ## 0.1.0 (2026-12-27)
