@@ -14,7 +14,7 @@ your conversation with Codex and is processed under the terms of your Codex plan
 share.
 
 **Retention and controls.** The plugin stores nothing and keeps no copy of your data. Files the commands write stay where you put them, and you
-can delete them at any time. You decide which files a skill may read, and Codex asks for approval before running commands outside its sandbox.
+can delete them at any time. You decide which files a skill may read, and your Codex approval and sandbox settings apply to the commands it runs.
 
 **Children.** The plugin is not directed at children.
 

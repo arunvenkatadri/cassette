@@ -346,7 +346,15 @@ Other facts that shape the work:
   verified developer identity should be the one that owns `github.com/arunvenkatadri`; the pages do not say how the match is judged.
 - The skills' own wording was checked against OpenAI's guide for converting Claude plugins: no skill names Claude, and none uses `$ARGUMENTS`, `!` lines
   or artifacts. OpenAI's skills page asks that instructions make "the priority of explicit user instructions over skill guidelines clear" when written
-  for its newest models. The skills here are unchanged from the Claude edition and were not reworded for that; see C6.
+  for its newest models. The skills here are the Claude edition's text and were not reworded for that; see C6.
+- **After the Claude directory review (section 7): what the removed install line would have satisfied.** Pull request 3 took the install command
+  and the pointer to the full plugin out of the Claude bundle's README, and made the skills stop with only the PyPI link. The same fixes are in the
+  Codex edition (the skills are the updated text; its README never told the agent to install anything and now has no pointer to another plugin).
+  Checked against the OpenAI pages recorded above: nothing in them requires an install instruction or a link to another plugin. The nearest
+  requirements are the ones the listing already meets: skills that depend on a local program must not hide it (the conversion guide: confirm each skill
+  "doesn't depend on undeclared local packages, files, or credentials"), which is met by `requires_local_executor`, the long description, the README and the
+  skills' own version check, none of which installs anything; and a skills-only plugin must not need "a credential or a setting that must persist"
+  (it needs neither). Nothing is missing because of the removal. What OpenAI's scan will make of a skill that runs shell commands is unknown (C1).
 
 ## C2. What was built
 
@@ -378,7 +386,7 @@ with OpenAI's own error code where the errors reference has one, `house` for the
 | Listing | `displayName` and `shortDescription` one line, at most 30; `longDescription` at most 4,000; `developerName` at most 80; `category` one of the thirteen listed; `capabilities` at most 20 of at most 120; URLs HTTPS, no credentials, at most 1,024; at most 3 starter prompts of at most 128, unique, no `@`; `composerIcon` and `logo` required, `./`-prefixed, inside the plugin |
 | Images | PNG, JPEG, WebP or SVG by content and extension; square; at least 48 px; raster at most 4096 px; at most 5 MiB |
 | Skills | `skills/<name>/SKILL.md` as an immediate child; no hidden folder; UTF-8; YAML front matter that is closed; `name` and `description` (at most 1,024) non-empty; body non-empty; `plugin:skill` at most 64 characters; names unique; `agents/openai.yaml` has `interface.display_name` and `short_description`, and `policy` only `products` and `allow_implicit_invocation` |
-| House rules | no MCP, app, hook or agent-instruction file or folder; no script, build or package file; only Markdown, JSON, YAML and images; no `#!`; no install command, package launcher or package source in any text; no email address; no Claude-only front matter; `requires_local_executor` is `true`; no `review` block; README, privacy note and licence present; no metadata chunks or archive signature in the icon |
+| House rules | no MCP, app, hook or agent-instruction file or folder; no script, build or package file; only Markdown, JSON, YAML and images; no `#!`; no install command, package launcher or package source in any text; no email address; no instruction to install anything, no mention of a plugin install or a marketplace, no pointer to another plugin or folder, and links only to the project's own pages (the Claude review's trigger list); every code block in a skill is a `cassette` command, the first is `cassette --version`, and the text stops on anything but a version line and only gives the PyPI link; `splice`, `fair-benchmark`, `curate-screen` and `dub` agree writes with the user first (`split -o` overwrites silently); no Claude-only front matter; `requires_local_executor` is `true`; no `review` block; README, privacy note and licence present; no metadata chunks or archive signature in the icon |
 
 A pass is our reading of OpenAI's pages. The portal's validation and skill scans are the authority and have not been run.
 
@@ -392,6 +400,7 @@ configuration touched (`tests/test_codex_plugin.py`, which skips the Codex tests
 - `codex app-server` (JSON-RPC over stdio; it needs no login and starts no model): `plugin/read` returns the listing exactly as in the manifest
   (display name, short and long descriptions, starter prompts, privacy and website URLs, the icon bytes) with no MCP server, app or hook;
   `skills/list` returns all eight skills, enabled, named `cassette-skills-codex:<skill>`.
+- The skills' text is the Claude edition's at origin/main bc51894 (after pull request 3), checked by a test that compares bodies; the tests for the no-install, no-fetch, no-other-plugin and agreed-writes rules are the Codex counterparts of `test_skills_never_install_fetch_or_suggest_other_plugins` and `test_skills_agree_writes_with_the_user_before_creating_files`.
 - The commands and JSON keys that the skills name are the same as the Claude edition's, whose existing tests check them against the real CLI
   (`cassette validate`, `compare`, `split`, `export`, `trace`, with the options and result keys the skills read), and a test keeps the skill text of both
   editions identical.

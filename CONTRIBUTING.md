@@ -14,8 +14,14 @@ uv run cassette --help
   version and add an upgrade step so that old files keep loading. A new field needs a provenance default in `validate._field_provenance`
   if "blank = missing" is wrong for it.
 - Plugins (`plugins/`): `cassette` (skills plus the MCP server; Claude Code and Codex share one directory and one set of skills) and
-  `cassette-skills` (skills only, for the Claude plugin directory). The rules (no tool-specific placeholders in skills, identical metadata in
-  both manifests, two MCP configs, what the skills-only folder may contain) are in [AGENTS.md](AGENTS.md).
+  `cassette-skills` (skills only, for the Claude plugin directory), plus `cassette-skills-codex` (the same skills for OpenAI's plugin directory).
+  The rules (no tool-specific placeholders in skills, identical metadata in both manifests, two MCP configs, what the skills-only folders may
+  contain, keeping the two skills-only editions in step) are in [AGENTS.md](AGENTS.md).
+- Pull request branches: name the branch you push `pr/<topic>`, for example `git push origin HEAD:refs/heads/pr/<topic>`, and open the pull
+  request from it against `main`. The maintainer's checkout has a pre-push guard that allows only `main`, release tags (`v*`) and `pr/*`, and only
+  history that descends from the public root commit. That guard is a local hook (`.git/hooks/pre-push`) in the maintainer's checkout; it is
+  **not** part of this repository, so a fresh clone does not have it. A clone made for pushing from the maintainer's machine should install the same
+  guard before the first push, by copying that hook into the clone's `.git/hooks/` and making it executable. Do not skip it with `--no-verify`.
 - Benchmarks: the protocol of a reported benchmark is fixed in code before the reported run. Do not tune it afterwards; add new
   variants and mark them as post-hoc, as `results/propose/README.md` does.
 - New MCP tool: list it in the README table.
@@ -26,8 +32,8 @@ By contributing you agree that your contribution is licensed under the Apache Li
 
 ## Releasing (maintainers)
 
-1. Bump `version` in `pyproject.toml`, the three `plugin.json` files (`plugins/cassette/.claude-plugin`, `plugins/cassette/.codex-plugin`,
-   `plugins/cassette-skills/.claude-plugin`), both marketplace entries, the pin `cassette-bio==<version>` in `plugins/cassette/.mcp.json` and
+1. Bump `version` in `pyproject.toml`, the four `plugin.json` files (`plugins/cassette/.claude-plugin`, `plugins/cassette/.codex-plugin`,
+   `plugins/cassette-skills/.claude-plugin`, `plugins/cassette-skills-codex`), both marketplace entries, the pin `cassette-bio==<version>` in `plugins/cassette/.mcp.json` and
    `plugins/cassette/.codex.mcp.json` and in the README, run `uv lock`, and date the CHANGELOG entry. Tests check that the plugin configs
    and the package version agree.
 2. When CI is green on `main`, tag it (`git tag -a v<version>`), push the tag and create a GitHub release with the built wheel and sdist.

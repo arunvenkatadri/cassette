@@ -7,9 +7,10 @@ perturbations, cell lines or donors, and export a copy of a dataset with a prove
 every transformation, and where each metadata value came from).
 
 The plugin is only instructions. It contains no program, no MCP server and no hooks. Codex follows the instructions by running the
-`cassette` command in your terminal, so the command-line tool has to be installed on your computer, separately from this plugin. If it is
-missing, each skill says so and links to the package's page on PyPI, <https://pypi.org/project/cassette-bio/> (the package is called
-`cassette-bio`; it provides the `cassette` command and needs Python 3.11 or newer), instead of doing anything else. Cassette is open source
+`cassette` command in your terminal, so the command-line tool has to be installed on your computer, separately from this plugin. Each skill first
+checks that `cassette --version` prints a version line. If it is missing, the skill says so and links to the package's page on PyPI,
+<https://pypi.org/project/cassette-bio/> (the package is called `cassette-bio`; it provides the `cassette` command and needs Python 3.11 or
+newer), instead of doing anything else. The skills never install anything, and never open or fetch the link themselves. Cassette is open source
 (Apache-2.0): <https://github.com/arunvenkatadri/cassette>.
 
 Because the skills run a program and read and write files on your computer, they are meant for Codex running on your own machine (the Codex
@@ -17,10 +18,8 @@ app or CLI), not for a chat that has no access to your files.
 
 ## Install
 
-Install it from the Codex plugin directory once the listing is published. It is not listed yet. This folder is the package that is
-submitted to the directory; it is a Codex-only edition of the skills in the sibling folder `plugins/cassette-skills`, which is the one the
-Claude plugin directory reads. The repository also holds `plugins/cassette`, a different plugin that starts a local MCP server instead of
-using the command line; see the project README to choose between them.
+Install Cassette skills from the Codex plugin directory once the listing is published; it is not listed yet. The plugin itself needs nothing
+else, but its skills need the Cassette command-line tool, which you install yourself; see above.
 
 ## What you get
 
@@ -47,14 +46,17 @@ The first five run only when you call them. The other three are `curate-screen` 
 ## What it runs, fetches and touches
 
 **Runs.** The skills tell Codex to run these Cassette subcommands in your terminal: the version check, `validate`, `compare`, `split`,
-`export`, `trace`, `schema` and `upgrade`. Codex asks for approval before it runs a command outside its sandbox, so you can read each one first.
+`export`, `trace`, `schema` and `upgrade`. Whether Codex asks before it runs a command depends on your approval and sandbox settings, so you
+can read each one first if you want to.
 
 **Fetches.** Nothing. The plugin makes no network requests and does not download or install anything. The Cassette command-line tool does
 not make network requests either when it runs these subcommands.
 
-**Files.** The commands read the paths Codex names and write only what you ask for: a split file (`split -o`), an exported dataset and
-its manifest (`export`), or a curated design file and its provenance sidecar written by Codex while curating. `export` and `upgrade` refuse to
-replace an existing output unless `--force` is given, and the skills ask you first.
+**Files.** The commands read the paths Codex names. They write only the files the skills have agreed with you first: a split file
+(`split -o`), an exported dataset and its manifest (`export`), an upgraded design file (`upgrade`), or a curated design file and its provenance
+sidecar written by Codex while curating. `export` and `upgrade` refuse to replace an existing output unless `--force` is given. `split -o`
+replaces an existing file without asking, so the skills check for the file and ask you before they run it. The commands run with the
+permissions of your user account and Codex's sandbox. The plugin never changes settings, permissions or other plugins.
 
 **Data.** What a command prints is read by Codex as part of your conversation, under the terms of your Codex plan. Do not point it at files
 you would not share. See the [privacy notes](https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills-codex/PRIVACY.md).

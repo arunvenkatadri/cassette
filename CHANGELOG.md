@@ -14,6 +14,11 @@ Versions before 1.0 may change the API and the design schema; schema changes com
 - `scripts/check_codex_bundle.py` checks that folder against OpenAI's published submission rules (manifest, listing limits, skills, `agents/openai.yaml`,
   images, archive paths) and the project's own no-server, no-script, no-package-file rules, and with `--zip` writes the ZIP the portal takes. A new `bundles` CI job runs it, and the
   Claude checker, on every push. `tests/test_codex_plugin.py` covers it and installs the edition into a throwaway Codex home.
+- The Codex edition carries the Claude directory review fixes (pull request 3): its skills are the updated skills of `cassette-skills`, each requiring
+  `cassette --version` to print a line that starts with "cassette" and otherwise stopping with only the PyPI link; they never install, open or fetch
+  anything, and `splice`, `fair-benchmark` and `curate-screen` agree output paths with the user and check they do not exist first. Its README has no install
+  instruction for the agent, no pointer to another plugin, and says which files are written. The Codex checker and tests enforce all of it.
+- CONTRIBUTING: pull request branches are named `pr/<topic>`; the pre-push guard is a local hook, not part of the repository.
 - `docs/directory-submission.md` is now in two parts. Part 2 gives what OpenAI's documentation says (read 2026-12-30), including the open question
   about a skills-only plugin that needs local execution, the listing text, answers to the form's questions and the steps for the owner.
 

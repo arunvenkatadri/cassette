@@ -37,6 +37,18 @@ import yaml
 KIB, MIB = 1024, 1024 * 1024
 SCHEMA_URL = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 
+def _sibling(name: str):
+    path = Path(__file__).with_name(name)
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+claude = _sibling("check_directory_bundle.py")  # package and build file names, install-command pattern, PNG chunk reader
+
+
 # --- documented limits ----------------------------------------------------------------------------------------------------
 CATEGORIES = {
     "Productivity", "Creativity", "Developer Tools", "Business & Operations", "Data & Analytics", "Communication",
@@ -58,20 +70,20 @@ FORBIDDEN_DIRS = {
 FORBIDDEN_FILES = {".mcp.json", "mcp.json", ".codex.mcp.json", ".app.json", "hooks.json", "claude.md", "agents.md"}
 FORBIDDEN_MANIFEST_KEYS = {"mcpServers", "mcp_servers", "apps", "hooks", "commands", "agents", "skills", "outputStyles", "lspServers", "userConfig", "dependencies"}
 CLAUDE_ONLY_FRONTMATTER = {"argument-hint", "disable-model-invocation", "allowed-tools", "allowed_tools", "model", "hooks", "context", "agent", "user-invocable"}
+# What the Claude directory's review flagged ("needs a person's approval"), applied here too: no instruction to install anything, no other plugin
+# or marketplace, no fetching, and links only to the project's own pages. The Claude checker's regex and allow-list are reused.
+PLUGIN_INSTALL = claude.PLUGIN_INSTALL
+URL = claude.URL
+ALLOWED_URLS = claude.ALLOWED_URLS
+BANNED_COMMAND = re.compile(
+    r"pip|pipx|uvx|\buv\b|curl|wget|git clone|brew|conda|npm|marketplace|/plugin|sudo|chmod|crontab|launchctl|~/\.|export \w+=", re.I
+)  # a command in a skill's code block that installs, fetches or changes the machine
+OTHER_PLUGIN = re.compile(r"plugins/(?!cassette-skills-codex\b)|\bcassette-skills\b(?!-codex)|\bfull plugin\b|\banother plugin\b|\bsibling\b", re.I)
+MD_FENCE = re.compile(r"^\s*```")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 
 
-def _sibling(name: str):
-    path = Path(__file__).with_name(name)
-    spec = importlib.util.spec_from_file_location(path.stem, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-claude = _sibling("check_directory_bundle.py")  # package and build file names, install-command pattern, PNG chunk reader
 
 
 class Finding(str):
@@ -259,6 +271,14 @@ def check(folder: str | Path) -> list[Finding]:
                 bad("house", f, f"line {no} names a package launcher, an install command or a package source: {line.strip()[:70]!r}")
             if EMAIL.search(line):
                 bad("house", f, f"line {no} holds an email address")
+            if PLUGIN_INSTALL.search(line.replace(SCHEMA_URL, "")):
+                bad("house", f, f"line {no} mentions installing a plugin or a marketplace, or points to another plugin: {line.strip()[:70]!r}")
+            if OTHER_PLUGIN.search(line):
+                bad("house", f, f"line {no} points to another plugin or folder: {line.strip()[:70]!r}")
+            if f.suffix.lower() in {".md", ".yaml", ".yml"}:  # the manifest's $schema is a name, not a link anyone follows
+                for url in URL.findall(line):
+                    if not any(url.startswith(ok) for ok in ALLOWED_URLS):
+                        bad("house", f, f"line {no} links to {url}, which is not one of the project's own pages")
 
     # --- the manifest
     manifest_path = root / "plugin.json"
@@ -519,12 +539,53 @@ def _skills(skills_dir: Path, plugin_name: str, root: Path, bad) -> None:
         if not body.strip():
             bad("skill_body_empty", md, "the instructions are empty")
         n_valid += 1
+        _skill_behaviour(child.name, md, text, bad)
         _agent_yaml(child, bad)
         for other in child.rglob("*"):
             if other.is_file() and other != md and not (other.parent == child / "agents" and other.name == "openai.yaml"):
                 bad("house", other, "a skill folder holds SKILL.md and agents/openai.yaml only (no scripts, references or assets)")
     if n_valid == 0:
         bad("archive_plugin_files_missing", "skills", "at least one valid skill is required")
+
+
+def _fenced_commands(text: str) -> list[str]:
+    """Lines of the code blocks that are shell commands (```bash, ```sh, or no language). A ```json block is an example of a file, not a command."""
+    commands, lang = [], None
+    for line in text.split("\n"):
+        m = MD_FENCE.match(line)
+        if m:
+            lang = None if lang is not None else line.strip()[3:].strip().lower()
+            continue
+        if lang is not None and lang in {"", "bash", "sh", "shell", "console", "zsh"} and line.strip():
+            commands.append(line.strip())
+    return commands
+
+
+def _skill_behaviour(name: str, md: Path, text: str, bad) -> None:
+    """What the skill may make the model do: detect the CLI, explain, and write only what the user agreed to. Nothing is installed or fetched."""
+    commands = _fenced_commands(text)
+    for command in commands:
+        if not command.startswith("cassette "):
+            bad("house", md, f"code block line {command[:60]!r} is not a cassette command: a skill runs nothing else")
+        if BANNED_COMMAND.search(command):
+            bad("house", md, f"code block line {command[:60]!r} installs, fetches or changes the machine")
+    if commands[:1] != ["cassette --version"]:
+        bad("house", md, "the first command must be `cassette --version`, the check that the program is installed")
+    flat = " ".join(text.split())
+    for phrase in (
+        "prints anything else", "Only give them the link", "Do not try to install it yourself", "do not open or fetch the link yourself",
+        "https://pypi.org/project/cassette-bio/",
+    ):  # fmt: skip
+        if phrase not in flat:
+            bad("house", md, f"missing the stop instruction {phrase!r} (the version check must stop on anything but a cassette version line, and only link to PyPI)")
+    needs = {
+        "splice": "replaces an existing file without asking", "fair-benchmark": "replaces an existing file without asking",
+        "curate-screen": "get the user's agreement before writing", "dub": "without asking",
+    }  # fmt: skip
+    if name in needs and needs[name] not in flat:
+        bad("house", md, f"missing the rule to agree writes with the user first ({needs[name]!r}): the command would overwrite silently")
+    if name == "dub" and "--force" not in flat:
+        bad("house", md, "dub must say that --force is needed to replace an output")
 
 
 def _agent_yaml(skill: Path, bad) -> None:
