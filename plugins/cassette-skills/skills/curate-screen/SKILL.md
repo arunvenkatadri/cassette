@@ -16,14 +16,16 @@ Check that the Cassette command-line tool is installed:
 cassette --version
 ```
 
-If the shell reports that the command was not found, stop here. Tell the user that this skill needs the Cassette command-line tool
-and point them to the installation instructions at https://pypi.org/project/cassette-bio/ (the package is named cassette-bio; it
-provides the command and needs Python 3.11 or newer). Do not try to install it yourself, do not look for other copies, and do not
-curate the file without the validator. Once the tool is installed, they can run this again.
+The command should print one line that starts with the word cassette and a version number. If the shell reports that the command
+was not found, or it prints anything else (another program may share the name), stop here. Tell the user that this skill needs the
+Cassette command-line tool, which is installed separately, and give them the link to its page on PyPI,
+https://pypi.org/project/cassette-bio/ (the package is named cassette-bio; it provides the command and needs Python 3.11 or
+newer). Only give them the link. Do not try to install it yourself, do not open or fetch the link yourself, do not look for other
+copies, and do not curate the file without the validator. Once the tool is installed, they can run this again.
 
 ## Steps
 
-1. **Look before changing anything.** Read the header and the first rows of the raw file. Never modify the original. Write the curated version to a new file (for example the original's name followed by `.curated.csv`) and say so.
+1. **Look before changing anything.** Read the header and the first rows of the raw file. Never modify the original. Propose a new file for the curated version (for example the original's name followed by `.curated.csv`) and one for the provenance sidecar described below, check that neither exists yet, and get the user's agreement before writing them.
 2. **Map columns to the schema (v2).** Ask the tool for the canonical columns and their accepted synonyms:
 
    ```bash
@@ -39,7 +41,7 @@ curate the file without the validator. Once the tool is installed, they can run 
    - **Controls:** set `control_type` (`non_targeting`, `safe_targeting`, `other`) when the label does not make it clear.
    - **MOI:** a number if one is known; `low` or `high` if the source only says that.
    - **Guide-assignment QC** (cell-level tables): `guide_assignment` (`single`, `multiplet`, `unassigned`, `low_confidence`), `n_guides_detected`, `guide_confidence` (0 to 1).
-   - A v1 file (no `schema_version` column) can be converted first. The upgrade command writes a v2 copy and never changes the original:
+   - A v1 file (no `schema_version` column) can be converted first. The upgrade command writes a v2 copy to a path the user has agreed, refuses to replace an existing file, and never changes the original:
 
    ```bash
    cassette upgrade <design> -o <upgraded design>

@@ -15,10 +15,12 @@ Check that the Cassette command-line tool is installed:
 cassette --version
 ```
 
-If the shell reports that the command was not found, stop here. Tell the user that this skill needs the Cassette command-line tool
-and point them to the installation instructions at https://pypi.org/project/cassette-bio/ (the package is named cassette-bio; it
-provides the command and needs Python 3.11 or newer). Do not try to install it yourself, do not look for other copies, and do not
-suggest a random split instead. Once the tool is installed, they can run this again.
+The command should print one line that starts with the word cassette and a version number. If the shell reports that the command
+was not found, or it prints anything else (another program may share the name), stop here. Tell the user that this skill needs the
+Cassette command-line tool, which is installed separately, and give them the link to its page on PyPI,
+https://pypi.org/project/cassette-bio/ (the package is named cassette-bio; it provides the command and needs Python 3.11 or
+newer). Only give them the link. Do not try to install it yourself, do not open or fetch the link yourself, do not look for other
+copies, and do not suggest a random split instead. Once the tool is installed, they can run this again.
 
 ## 1. Choose what to hold out from the scientific question
 
@@ -46,7 +48,7 @@ If the user cannot say, default to `perturbation`, and state that this is the as
 cassette split <input> --by <holdout> --test 0.2 [--val 0.1] --seed <seed> -o <split file> --json
 ```
 
-Use a validation fraction if hyperparameters will be tuned. Never tune on test. Record the seed. Read the written file (columns `id` and `split`) to confirm that every row has a split.
+Ask the user where the split file should go, and check that it does not already exist (the split command replaces an existing file without asking). Use a validation fraction if hyperparameters will be tuned. Never tune on test. Record the seed. Read the written file (columns `id` and `split`) to confirm that every row has a split.
 
 To ship the split with the data, use the export command (or the `dub` skill) with the `--split-by` option. That adds a `split` column and records the parameters and the passed leakage check in the provenance manifest.
 

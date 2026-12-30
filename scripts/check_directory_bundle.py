@@ -81,6 +81,12 @@ CODE_START = re.compile(
 )
 ONLY_INLINE_CODE = re.compile(r"^`[^`]+`[.,;:]?$")
 SHELL_BANG_LINE = re.compile(r"^\s*!`|^\s*!\s*\S|!`[^`]+`")  # a skill's "!`command`" line, or a leading ! shell line
+PLUGIN_INSTALL = re.compile(r"/plugin\b|marketplace|plugin\s+(?:install|add)|(?:claude|codex)\s+plugin\s+(?:install|add|marketplace|remove|update)", re.I)
+URL = re.compile(r"https?://[^\s)>\]\"'`]+")
+ALLOWED_URLS = (
+    "https://github.com/arunvenkatadri/cassette", "https://pypi.org/project/cassette-bio/",
+    "http://www.apache.org/licenses/", "https://www.apache.org/licenses/",
+)  # fmt: skip
 FENCE = re.compile(r"^\s*(```|~~~)")
 LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 AT_SIGN = re.compile(r"@")
@@ -307,6 +313,13 @@ def check(folder: str | Path) -> list[Finding]:
                 bad("B2.16", f, f"line {no} can change where packages come from: {line.strip()[:70]!r}")
             if AT_SIGN.search(line):
                 bad("B2.17", f, f"line {no} has an @ sign (put it in no text of the bundle)")
+            # The directory's review ("needs a person's approval") also looks at behaviour: installing another plugin, or sending the
+            # reader to places other than the project's own pages.
+            if PLUGIN_INSTALL.search(line):
+                bad("review", f, f"line {no} mentions installing a plugin or a marketplace: {line.strip()[:70]!r}")
+            for url in URL.findall(line):
+                if not any(url.startswith(ok) for ok in ALLOWED_URLS):
+                    bad("review", f, f"line {no} links to {url}, which is not one of the project's own pages")
         # skill front matter: a tool grant or a hook is not allowed (checked for every Markdown file)
         if suffix == ".md":
             head = lines[: lines.index("---", 1)] if lines and lines[0].strip() == "---" and "---" in lines[1:] else []

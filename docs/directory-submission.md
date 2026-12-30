@@ -207,6 +207,79 @@ added: the Claude finding restricts JSON files, fields and `agents` folders, and
    "not on PyPI yet".
 10. Optional: request Verified status (section 4); run `claude plugin eval` to compare output with and without the plugin.
 
+## 7. The directory review "Needs you": what was found, what changed, and the appeal
+
+The review of `plugins/cassette-skills` came back "Needs you" with this message: "This plugin does something that needs a person's
+approval. For example, it might send data elsewhere, send the user's key to a second domain, or fetch its instructions from a server. Or it
+might run a little-known package, have Claude or the user install another plugin, or make a lasting change to the user's machine. Remove
+that behavior and push the change. If the plugin needs it, appeal and say why." It does not say which behaviour. This section is the audit
+of every file in the folder against each trigger (read from `main` at 0.1.1, then re-read after the fix), the change made, and the appeal
+for the one trigger that cannot be removed.
+
+### Audit
+
+| Trigger | Matched? | Evidence (file, what it says) |
+| --- | --- | --- |
+| Sends data elsewhere | No | No file contains a command that sends anything: every fenced command in the eight `SKILL.md` files starts with `cassette` and is `--version`, `validate`, `compare`, `split`, `export`, `trace`, `schema` or `upgrade`. There is no `curl`, `wget`, `git`, MCP server, hook or script in the folder (`.claude-plugin/plugin.json` holds only descriptive fields, the icon path and URLs to the repository, documentation, support page and privacy page; no hooks, MCP servers or commands). The `cassette` package code those subcommands run has no network code (no `urllib`, `requests`, `httpx`, `socket`, `subprocess` or similar under `src/cassette`). `README.md` ("Fetches. Nothing.") and `PRIVACY.md` say so. Claude reads the commands' output, which is the user's own data, inside the conversation; nothing in the bundle sends it anywhere else. |
+| Sends the user's key to a second domain | No | The folder contains no key, token, secret or environment-variable use, and no domain that receives anything. The only URLs are `github.com/arunvenkatadri/cassette` pages, `pypi.org/project/cassette-bio/` and apache.org licence links, all inert text (see the next row). |
+| Fetches instructions from a server | No, with one tightening | The skills contain no fetch. Before the fix they told Claude to "point them to the installation instructions at" the PyPI page and did not say that Claude should not open it itself; now each skill says "Only give them the link… do not open or fetch the link yourself". The skills also never tell Claude to read a URL for further instructions. |
+| Runs a little-known package | **Yes, unavoidable** | The skills exist to drive the `cassette` command, which comes from the PyPI package `cassette-bio` (new, small, one maintainer, Apache-2.0). The user installs it themselves; the plugin does not. This is the one remaining trigger and the subject of the appeal below. Before the fix the skills did not check that `cassette` on the PATH was the right program; now each requires `cassette --version` to print a line starting with "cassette" and a version, and otherwise stops. |
+| Has Claude or the user install another plugin | Matched before the fix, now removed | `plugins/cassette-skills/README.md` (0.1.1) had a line `/plugin install cassette-skills --marketplace arunvenkatadri/cassette` and a paragraph pointing to the full plugin `cassette`, which starts a local MCP server. Both are gone; the README now says only "Install Cassette skills from the Claude plugin directory." No file in the bundle mentions a marketplace or the full plugin, and the bundle checker and `test_skills_never_install_fetch_or_suggest_other_plugins` fail if one does. |
+| Makes a lasting change to the user's machine | Matched in part before the fix, now narrowed | The skills install nothing, write no settings and change no permissions. The commands do write files: `export` (data plus a manifest), `upgrade` (a v2 copy), `split -o` (a split file) and, in `curate-screen`, the curated design and its sidecar. `export` and `upgrade` refuse to replace an existing file unless `--force` is given (never passed by a skill). `split -o` does **not** refuse: `SplitResult.write` in `src/cassette/splits.py` replaces an existing file. Before the fix `splice`, `fair-benchmark` and `curate-screen` chose output paths themselves. Now they use a path the user named, or propose one and get agreement first, check that nothing exists there and ask before replacing it. |
+
+Two things the audit did **not** find, so nothing was changed for them: no skill uses `allowed-tools` or inline shell (`!`) injection, so
+there is nothing that runs without the normal permission prompt; and no skill reads or writes outside the paths the user names.
+
+### What changed in the pull request
+
+- All eight skills: the "Before you start" step now (1) requires `cassette --version` to print a line that starts with "cassette"; (2) if
+  not, stops and gives the user only the link to the PyPI project page; (3) forbids Claude from installing, opening or fetching it, or
+  looking for another copy; and (4) forbids a hand-made substitute for the tool.
+- `splice`, `fair-benchmark`, `curate-screen`: user-agreed output paths and an existence check before any write (see above).
+- Bundle `README.md`: removed the plugin-install line and the pointer to the other plugin; described the file writes accurately.
+  `claude plugin validate --profile directory --strict` still passes but now gives one piece of advice (not a finding): the README has no
+  `/plugin install cassette-skills --marketplace <owner>/<repo>` line. That line installs this plugin itself, not another one, but it is
+  exactly the kind of text a reviewer could read as "have the user install a plugin", so it was left out. It can be put back if the
+  appeal is refused for another reason.
+- `scripts/check_directory_bundle.py` and `tests/test_plugin.py`: the checker now reports any plugin or marketplace install wording and any
+  URL outside the repository, the PyPI project page and the Apache licence; tests check every fenced command, the install guard and the
+  write guard.
+- Not changed: the version (still 0.1.1), the manifest, the full plugin in `plugins/cassette`, and the CLI itself. A later CLI release could
+  make `split -o` refuse to overwrite without `--force`, as `export` and `upgrade` already do; the skills' check would then be a second
+  layer rather than the only one.
+
+### Appeal text (paste into the review's appeal box)
+
+> **What the plugin needs.** Cassette skills are eight Markdown skills and no code: no hooks, MCP server, scripts, launchers or network
+> calls. Each skill tells Claude to run the user's own, already installed `cassette` command-line tool (`validate`, `compare`, `split`,
+> `export`, `trace`, `schema`, `upgrade`) on files the user names, and to report the output.
+>
+> **Why.** The skills are a front end for that tool. Checking perturbation-screen design files, comparing screens and making
+> leakage-safe splits are done by the tool's code; a skill that did them by hand would give users unreliable answers. The tool is a small,
+> new PyPI package (`cassette-bio`), which is the only "little-known package" involved.
+>
+> **What it does not do.** The plugin makes no network requests and downloads nothing. Claude is told never to install the tool, never to
+> use `pip`, `uvx`, `curl` or any fetch-and-run, never to open or fetch the link it gives the user, and to stop if `cassette --version`
+> does not print a line starting with "cassette" and a version. The plugin does not install or mention any other plugin, handles no keys or
+> tokens, and changes no settings or permissions. The commands write only to paths the user has agreed to, and `export` and `upgrade`
+> refuse to overwrite an existing file without `--force`, which the skills never pass; for `split`, the skills check that the output file
+> does not exist and ask before replacing one. The `cassette` package has no code that makes network requests or starts other programs.
+>
+> **Where to check each claim.**
+> - Source: <https://github.com/arunvenkatadri/cassette>, plugin folder `plugins/cassette-skills` (14 files: eight `skills/*/SKILL.md`,
+>   `README.md`, `PRIVACY.md`, `LICENSE`, `NOTICE`, `.claude-plugin/plugin.json` and `.claude-plugin/icon.png`).
+> - Package: <https://pypi.org/project/cassette-bio/>, versions 0.1.0 and 0.1.1 (wheel and sdist), licence Apache-2.0, the same code
+>   as the repository tags `v0.1.0` and `v0.1.1`. The skills use only options present since 0.1.0.
+> - Licence: Apache-2.0, `LICENSE` in the plugin folder and in the repository root.
+> - No network or process code: search `src/cassette` for `urllib`, `requests`, `httpx`, `socket`, `subprocess`, `os.system` (no hits);
+>   the bundle's `README.md` ("Fetches. Nothing.") and `PRIVACY.md` state it.
+> - Behaviour of the skills: `scripts/check_directory_bundle.py plugins/cassette-skills` and `tests/test_plugin.py`
+>   (`test_skills_never_install_fetch_or_suggest_other_plugins`, `test_skills_agree_writes_with_the_user_before_creating_files`) check the
+>   rules above on every change.
+
+The fix only takes effect for the reviewer once the pull request is merged to `main`, because the directory reads `plugins/cassette-skills`
+from the tracked branch. Merge first, then resubmit or appeal, so that the text above matches what the reviewer sees. No new version is needed for these changes.
+
 ## Sources
 
 The portal's findings as pasted by the owner on 2026-12-30, and, read on 2026-12-27:

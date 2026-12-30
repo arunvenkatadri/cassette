@@ -7,20 +7,14 @@ lines or donors, and export a copy of a dataset with a provenance manifest (inpu
 where each metadata value came from).
 
 The plugin is only instructions. It contains no program, no server and no hooks. Claude follows the instructions by running the `cassette`
-command in your terminal, so the command-line tool has to be installed on your computer, separately from this plugin. If it is missing, each
-skill says so and links to the package's page on PyPI, <https://pypi.org/project/cassette-bio/> (the package is called `cassette-bio`; it
+command in your terminal, so the command-line tool has to be installed on your computer, separately from this plugin. Each skill first checks that
+`cassette --version` prints a version line. If it is missing, the skill says so and links to the package's page on PyPI, <https://pypi.org/project/cassette-bio/> (the package is called `cassette-bio`; it
 provides the `cassette` command), instead of doing anything else. Cassette is open source (Apache-2.0): <https://github.com/arunvenkatadri/cassette>.
 
 ## Install
 
-In Claude Code:
-
-```bash
-/plugin install cassette-skills --marketplace arunvenkatadri/cassette
-```
-
-The repository's marketplace also lists `cassette`, a different plugin that starts a local MCP server instead of using the command line;
-see the project README to choose between them.
+Install Cassette skills from the Claude plugin directory. The plugin itself needs nothing else, but its skills need the Cassette command-line
+tool, which you install yourself; see above.
 
 ## What you get
 
@@ -52,10 +46,11 @@ you can read each command first.
 **Fetches.** Nothing. The plugin makes no network requests and does not download or install anything. The Cassette command-line tool does
 not make network requests either when it runs these subcommands.
 
-**Files, with no sandbox.** The commands read the paths Claude names and write only what you ask for: a split file (`split -o`), an
-exported dataset and its manifest (`export`), or a curated design file and its provenance sidecar written by Claude while curating. `export`
-and `upgrade` refuse to replace an existing output unless `--force` is given, and the skills ask you first. Nothing restricts these commands
-to your project folder; they run with the permissions of your user account.
+**Files, with no sandbox.** The commands read the paths Claude names. They write only the files the skills have agreed with you first: a split
+file (`split -o`), an exported dataset and its manifest (`export`), an upgraded design file (`upgrade`), or a curated design file and its
+provenance sidecar written by Claude while curating. `export` and `upgrade` refuse to replace an existing output unless `--force` is given. `split -o`
+replaces an existing file without asking, so the skills check for the file and ask you before they run it. Nothing restricts these commands to your
+project folder; they run with the permissions of your user account. The plugin never changes settings, permissions or other plugins.
 
 **Data.** What a command prints is read by Claude as part of your conversation, under your Claude plan's terms. Do not point it at files you
 would not share with Claude. See the [privacy notes](https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills/PRIVACY.md).

@@ -15,11 +15,12 @@ Check that the Cassette command-line tool is installed:
 cassette --version
 ```
 
-If the shell reports that the command was not found, stop here. Tell the user that this skill needs the Cassette command-line
-tool, which is installed separately, and point them to the installation instructions at https://pypi.org/project/cassette-bio/
-(the package is named cassette-bio; it provides the command and needs Python 3.11 or newer). Do not try to install it yourself, do
-not look for other copies, and do not read or judge the design file yourself instead. Once the tool is installed, they can run
-this again.
+The command should print one line that starts with the word cassette and a version number. If the shell reports that the command
+was not found, or it prints anything else (another program may share the name), stop here. Tell the user that this skill needs the
+Cassette command-line tool, which is installed separately, and give them the link to its page on PyPI,
+https://pypi.org/project/cassette-bio/ (the package is named cassette-bio; it provides the command and needs Python 3.11 or
+newer). Only give them the link. Do not try to install it yourself, do not open or fetch the link yourself, do not look for other
+copies, and do not read or judge the design file yourself instead. Once the tool is installed, they can run this again.
 
 ## Steps
 
