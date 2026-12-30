@@ -1,6 +1,6 @@
 # Plugin directory submission material
 
-Material for listing Cassette in two plugin directories. Nothing has been submitted to either.
+Material for listing Cassette in two plugin directories. Part 2's Codex edition has been published (see the status note at the start of Part 2); Part 1 is unchanged by that.
 
 - Part 1, below: the [Claude plugin directory](https://claude.com/docs/directory/publish.md), for `plugins/cassette-skills`.
 - Part 2, [Codex plugin directory](#part-2-codex-plugin-directory): OpenAI's directory shared by ChatGPT and Codex, for `plugins/cassette-skills-codex`.
@@ -292,7 +292,19 @@ The portal's findings as pasted by the owner on 2026-12-30, and, read on 2026-12
 
 Material for listing Cassette in OpenAI's plugin directory, the one ChatGPT and Codex share. The submission is
 **`plugins/cassette-skills-codex`**: Markdown skills, a manifest, an icon, a README, a privacy note and the licence, with no local server, no
-scripts and no package files. Nothing has been submitted, and no OpenAI account was used to prepare it.
+scripts and no package files.
+
+**Status: published (2026-12-30).** The Codex edition is listed in OpenAI's plugin directory:
+<https://chatgpt.com/plugins/plugins_6b355f5d23948191bdb1fb42bd52c5a6>. What the portal did, as reported by the owner who uploaded it:
+
+- It **required a terms of service URL** (`interface.termsOfServiceURL`), as recorded under C5, although the documentation calls the field optional
+  for a skills-only plugin.
+- It **accepted `requires_local_executor`** from this publisher, so the open question in C1 (whether a publisher that is not an approved partner may
+  declare it) is settled for this publisher: the field was not refused and was not removed.
+
+The README now gives this listing as the first, recommended way to get the skills in Codex, and says it is the skills-only edition and that the
+`cassette` command-line tool is installed separately from PyPI (`cassette-bio`); the install from GitHub of the full plugin is the alternative. The
+text below was written before the upload and is kept as it was, except where it says otherwise; a change to the published edition needs a new ZIP.
 
 ## C1. What OpenAI's documentation says
 
@@ -310,7 +322,7 @@ that is said. The pages describe a portal at <https://platform.openai.com/plugin
 | Do skills get scanned? | Yes. "Passing safety and security scans for every bundled skill. Scans can take up to 2 hours", and "required skill scans must finish successfully before you can submit". What the scan looks for is not published, so a pass cannot be predicted. |
 | Review | "Every plugin must complete OpenAI review"; feedback arrives by email; an appeal is a reply to the rejection email. Skills-only plugins need no MCP test cases, demo recording or reviewer credentials ("Skills-only plugins don't need MCP app review cases or a demo recording"). |
 
-**The one open question: our skills run a program on the user's computer.** Two pages bear on it, and neither says whether a publisher who is
+**The one open question (settled on 2026-12-30: the portal accepted `requires_local_executor` from this publisher): our skills run a program on the user's computer.** Two pages bear on it, and neither says whether a publisher who is
 not a partner may list such a plugin:
 
 - *Submit desktop-only plugins*: "Desktop-only plugins require local execution on the user's computer. This includes most plugins with a local

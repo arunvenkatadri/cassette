@@ -6,6 +6,11 @@ Versions before 1.0 may change the API and the design schema; schema changes com
 
 ## Unreleased
 
+- Codex edition published. The skills-only edition (`plugins/cassette-skills-codex`) is now listed in OpenAI's plugin directory (2026-12-30, as Cassette Screen
+  Curation: https://chatgpt.com/plugins/plugins_6b355f5d23948191bdb1fb42bd52c5a6). The README now gives that listing as the first, recommended way to get the skills in Codex,
+  says plainly that it is the skills-only edition and that the `cassette` command-line tool must be installed separately from PyPI (`cassette-bio`), and keeps
+  the install from GitHub as the alternative for the full plugin with its local MCP server. `docs/directory-submission.md` Part 2 records the publication.
+  Documentation only: no plugin file, skill or version changed.
 - Codex edition: terms of use. The OpenAI portal answered "Terms of service URL is required" for the first ZIP, although the documentation calls it optional
   for a skills-only plugin. `plugins/cassette-skills-codex/TERMS.md` is a short plain page (free open-source instructions, Apache-2.0, provided as is, no
   service, no account, nothing collected, user responsible for their files, best-effort support through GitHub issues), `interface.termsOfServiceURL` points at it on

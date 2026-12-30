@@ -43,6 +43,9 @@ uv sync                           # creates .venv with dev dependencies
 uv run cassette --help
 ```
 
+If you want the Cassette skills in Codex, the recommended route is the listing in OpenAI's plugin directory (see [Codex plugin](#codex-plugin)).
+It is the skills-only edition, so you still install the `cassette` command-line tool from PyPI (`cassette-bio`) with one of the commands above.
+
 The wheel and source archive of each release are also attached to its
 [GitHub release](https://github.com/arunvenkatadri/cassette/releases), and a release tag can be installed straight from GitHub with
 `pip install "git+https://github.com/arunvenkatadri/cassette@v<version>"` (needs `git`).
@@ -332,6 +335,19 @@ What each plugin runs, fetches and touches is listed in its README ([cassette](p
 
 ## Codex plugin
 
+### Recommended: install from the Codex plugin directory
+
+The Cassette skills are published in OpenAI's plugin directory as **Cassette Screen Curation**:
+<https://chatgpt.com/plugins/plugins_6b355f5d23948191bdb1fb42bd52c5a6>. Install them from that page. This is the **skills-only edition**
+(`plugins/cassette-skills-codex/` in this repository): Markdown instructions only, with no MCP server and no code. Its skills run the
+`cassette` command line on your own machine, so the listing is marked as needing a local computer, and **the `cassette` command-line tool is
+not included: install it separately from PyPI as [`cassette-bio`](https://pypi.org/project/cassette-bio/)** (for example `uv tool install cassette-bio`; see
+[Install](#install)). Without it every skill stops at its first check and points you to the PyPI page. In this edition you call the commands
+as `$cassette-skills-codex:record`, `$cassette-skills-codex:rewind` and so on; the table in the next section lists the same commands for the
+full plugin, as `$cassette:<name>`.
+
+### Alternative: install the full plugin, with its local MCP server, from GitHub
+
 The same `plugins/cassette/` folder is also a [Codex plugin](https://developers.openai.com/codex/plugins/build). `cassette-skills` installs in
 Codex too (`codex plugin add cassette-skills@cassette`; Codex reads the Claude-compatible manifest), and its skills call the `cassette` command line.
 Codex reads `.codex-plugin/plugin.json` and `.codex.mcp.json`. Claude Code reads `.claude-plugin/` and
@@ -351,9 +367,8 @@ you name it:
 Codex picks `$cassette:curate-screen`, `$cassette:compare-screens` and `$cassette:fair-benchmark` on its
 own when they are relevant, and you can also call them by name. Type `/skills` in Codex to see them all.
 
-**Codex plugin directory.** `plugins/cassette-skills-codex/` is a third, Codex-only edition of the same skills, prepared for OpenAI's plugin
-directory (no server, no scripts; it drives the `cassette` command line). It is not listed yet and is not in this repository's marketplace;
-see [docs/directory-submission.md](docs/directory-submission.md), Part 2.
+The directory edition, `plugins/cassette-skills-codex/`, is not in this repository's marketplace: a `.agents/plugins/marketplace.json` would hide
+the other two plugins from Codex. Notes on its submission are in [docs/directory-submission.md](docs/directory-submission.md), Part 2.
 
 **Install from a clone of this repository.** Codex reads the marketplace in `.claude-plugin/marketplace.json`:
 
