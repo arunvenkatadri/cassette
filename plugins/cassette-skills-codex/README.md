@@ -63,4 +63,5 @@ you would not share. See the [privacy notes](https://github.com/arunvenkatadri/c
 
 ## Support
 
-Issues: <https://github.com/arunvenkatadri/cassette/issues>. Licence: Apache-2.0 (`LICENSE` and `NOTICE` in this folder).
+Issues: <https://github.com/arunvenkatadri/cassette/issues>. Licence: Apache-2.0 (`LICENSE` and `NOTICE` in this folder). Terms of use: see
+[TERMS.md](https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills-codex/TERMS.md).

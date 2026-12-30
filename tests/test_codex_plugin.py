@@ -67,7 +67,7 @@ def test_edition_has_no_findings_under_the_codex_directory_rules():
 
 def test_edition_is_exactly_the_allowed_files():
     files = {str(p.relative_to(EDITION)) for p in EDITION.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
-    expected = {"plugin.json", "assets/icon.png", "README.md", "PRIVACY.md", "LICENSE", "NOTICE"}
+    expected = {"plugin.json", "assets/icon.png", "README.md", "PRIVACY.md", "TERMS.md", "LICENSE", "NOTICE"}
     expected |= {f"skills/{s}/SKILL.md" for s in COMMANDS | SKILLS} | {f"skills/{s}/agents/openai.yaml" for s in COMMANDS | SKILLS}
     assert files == expected
     assert (EDITION / "LICENSE").read_text() == (ROOT / "LICENSE").read_text()
@@ -90,6 +90,9 @@ def test_manifest_matches_the_package_and_the_other_plugins():
     assert iface["websiteURL"] == repo and iface["supportURL"] == f"{repo}/issues"
     assert iface["privacyPolicyURL"] == f"{repo}/blob/main/plugins/{EDITION_NAME}/PRIVACY.md"
     assert (EDITION / "PRIVACY.md").is_file()
+    # the portal answered "Terms of service URL is required" although the docs call it optional for a skills-only plugin
+    assert iface["termsOfServiceURL"] == f"{repo}/blob/main/plugins/{EDITION_NAME}/TERMS.md"
+    assert (EDITION / "TERMS.md").is_file()
 
 
 def test_edition_version_follows_the_package_in_every_manifest():
@@ -204,6 +207,8 @@ def test_skills_stay_provider_neutral_and_never_install_anything():
         (lambda d: (d / "assets" / "icon.png").write_bytes((d / "assets" / "icon.png").read_bytes() + b"PK\x03\x04zip"), "house"),
         (lambda d: (d / "README.md").unlink(), "house"),
         (lambda d: (d / "PRIVACY.md").unlink(), "house"),
+        (lambda d: (d / "TERMS.md").unlink(), "house"),
+        (lambda d: (d / "TERMS.md").write_text("Use at your own risk.\n"), "house"),
         (lambda d: (d / "LICENSE").unlink(), "house"),
         (lambda d: (d / "plugin.json").unlink(), "plugin_manifest_missing"),
         (lambda d: (d / "plugin.json").write_text("{not json"), "plugin_manifest_json_malformed"),
@@ -270,6 +275,9 @@ def _iface(doc):
         (lambda d: _iface(d).update(supportURL="https://user:pw" + AT + "example.org/x"), "submission_url_invalid"),
         (lambda d: _iface(d).update(privacyPolicyURL="https://example.org/" + "p" * 1100), "submission_url_invalid"),
         (lambda d: _iface(d).pop("privacyPolicyURL"), "house"),
+        (lambda d: _iface(d).pop("termsOfServiceURL"), "house"),
+        (lambda d: _iface(d).update(termsOfServiceURL="https://github.com/arunvenkatadri/cassette/blob/main/README.md"), "house"),
+        (lambda d: _iface(d).update(termsOfServiceURL="http://example.org/terms"), "submission_url_invalid"),
         (lambda d: _iface(d).update(defaultPrompt=["a", "b", "c", "d"]), "plugin_default_prompt_invalid"),
         (lambda d: _iface(d).update(defaultPrompt=["x" * 129]), "plugin_default_prompt_invalid"),
         (lambda d: _iface(d).update(defaultPrompt=["Use @cassette now"]), "plugin_default_prompt_mention"),
@@ -507,3 +515,14 @@ def test_readme_describes_the_files_it_writes_and_tells_nobody_to_install_anythi
     assert "never install anything" in text and "never open or fetch the link themselves" in text
     assert "The plugin never changes settings, permissions or other plugins" in text
     assert "install it with" not in text.lower() and "pip install" not in text
+
+
+def test_terms_are_plain_and_promise_nothing_beyond_the_licence():
+    text = " ".join((EDITION / "TERMS.md").read_text().split())
+    for needle in (
+        "free, open-source", "Apache License, Version 2.0", "as is", "sections 7 and 8", "no hosted service", "do not sign up",
+        "collects nothing", "PRIVACY.md", "responsible for those files", "best effort", "GitHub", "issues", "not made or endorsed by OpenAI",
+    ):  # fmt: skip
+        assert needle.lower() in text.lower(), needle
+    assert not re.search(r"governing law|jurisdiction|arbitrat|courts? of|indemnif|\bInc\b|\bLtd\b|\bLLC\b|we (guarantee|promise)|\bwe will\b|within \d+", text, re.I)
+    assert not re.search(r"[A-Za-z0-9._%+-]+" + AT + r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text), "no email address"

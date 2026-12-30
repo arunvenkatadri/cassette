@@ -6,6 +6,10 @@ Versions before 1.0 may change the API and the design schema; schema changes com
 
 ## Unreleased
 
+- Codex edition: terms of use. The OpenAI portal answered "Terms of service URL is required" for the first ZIP, although the documentation calls it optional
+  for a skills-only plugin. `plugins/cassette-skills-codex/TERMS.md` is a short plain page (free open-source instructions, Apache-2.0, provided as is, no
+  service, no account, nothing collected, user responsible for their files, best-effort support through GitHub issues), `interface.termsOfServiceURL` points at it on
+  `main`, and the Codex checker and tests require both. The guide in `docs/directory-submission.md` is corrected. No version change.
 - New plugin folder `plugins/cassette-skills-codex/`: a skills-only Codex edition of Cassette for OpenAI's plugin directory (shared by ChatGPT and
   Codex). It uses OpenAI's portable manifest (`plugin.json` with `extensions.com.openai`), the eight skills of `cassette-skills` with Codex front
   matter and `agents/openai.yaml` (the five commands run only when called by name), the owner's icon, a README and a privacy note. It holds no MCP

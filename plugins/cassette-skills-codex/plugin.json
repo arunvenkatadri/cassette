@@ -21,6 +21,7 @@
         "websiteURL": "https://github.com/arunvenkatadri/cassette",
         "supportURL": "https://github.com/arunvenkatadri/cassette/issues",
         "privacyPolicyURL": "https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills-codex/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills-codex/TERMS.md",
         "defaultPrompt": [
           "Validate my screen design file with Cassette.",
           "Can I pool these two Perturb-seq screens?",

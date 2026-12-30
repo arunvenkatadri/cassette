@@ -366,7 +366,7 @@ Other facts that shape the work:
 | `skills/<name>/SKILL.md` (8) | The skills of `plugins/cassette-skills`, same text; only the front matter differs: `name` and `description` only (`argument-hint` and `disable-model-invocation` are read by Claude Code only). A test keeps the bodies identical |
 | `skills/<name>/agents/openai.yaml` (8) | `interface.display_name` and `short_description` (required when the file exists); the five commands add `policy.allow_implicit_invocation: false` so Codex runs them only when called |
 | `assets/icon.png` | The owner's icon (1024 x 1024 PNG, byte-identical to the one in both Claude plugins and to `design/icons/owner/cassette-icon-1024.png`), used for both `composerIcon` and `logo`. The simplified small-size variant and the candidates are not used |
-| `README.md`, `PRIVACY.md`, `LICENSE`, `NOTICE` | Documentation, the privacy policy the listing links to, Apache-2.0 |
+| `README.md`, `PRIVACY.md`, `TERMS.md`, `LICENSE`, `NOTICE` | Documentation, the privacy policy and the terms of use the listing links to, Apache-2.0 |
 
 Not in it, on purpose: any MCP file, `.app.json`, hooks, `apps`, a `review` block (MCP only), `author.email` (no email address is published in the
 bundle), scripts, package or lock files, a dark icon, a brand colour (the owner has not chosen one), and translations.
@@ -386,7 +386,7 @@ with OpenAI's own error code where the errors reference has one, `house` for the
 | Listing | `displayName` and `shortDescription` one line, at most 30; `longDescription` at most 4,000; `developerName` at most 80; `category` one of the thirteen listed; `capabilities` at most 20 of at most 120; URLs HTTPS, no credentials, at most 1,024; at most 3 starter prompts of at most 128, unique, no `@`; `composerIcon` and `logo` required, `./`-prefixed, inside the plugin |
 | Images | PNG, JPEG, WebP or SVG by content and extension; square; at least 48 px; raster at most 4096 px; at most 5 MiB |
 | Skills | `skills/<name>/SKILL.md` as an immediate child; no hidden folder; UTF-8; YAML front matter that is closed; `name` and `description` (at most 1,024) non-empty; body non-empty; `plugin:skill` at most 64 characters; names unique; `agents/openai.yaml` has `interface.display_name` and `short_description`, and `policy` only `products` and `allow_implicit_invocation` |
-| House rules | no MCP, app, hook or agent-instruction file or folder; no script, build or package file; only Markdown, JSON, YAML and images; no `#!`; no install command, package launcher or package source in any text; no email address; no instruction to install anything, no mention of a plugin install or a marketplace, no pointer to another plugin or folder, and links only to the project's own pages (the Claude review's trigger list); every code block in a skill is a `cassette` command, the first is `cassette --version`, and the text stops on anything but a version line and only gives the PyPI link; `splice`, `fair-benchmark`, `curate-screen` and `dub` agree writes with the user first (`split -o` overwrites silently); no Claude-only front matter; `requires_local_executor` is `true`; no `review` block; README, privacy note and licence present; no metadata chunks or archive signature in the icon |
+| House rules | no MCP, app, hook or agent-instruction file or folder; no script, build or package file; only Markdown, JSON, YAML and images; no `#!`; no install command, package launcher or package source in any text; no email address; no instruction to install anything, no mention of a plugin install or a marketplace, no pointer to another plugin or folder, and links only to the project's own pages (the Claude review's trigger list); every code block in a skill is a `cassette` command, the first is `cassette --version`, and the text stops on anything but a version line and only gives the PyPI link; `splice`, `fair-benchmark`, `curate-screen` and `dub` agree writes with the user first (`split -o` overwrites silently); no Claude-only front matter; `requires_local_executor` is `true`; no `review` block; README, privacy note, terms page and licence present (each page at least 40 words); `privacyPolicyURL` and `termsOfServiceURL` required and pointing at `PRIVACY.md` and `TERMS.md`; no metadata chunks or archive signature in the icon |
 
 A pass is our reading of OpenAI's pages. The portal's validation and skill scans are the authority and have not been run.
 
@@ -450,9 +450,23 @@ changed only to say Codex, the `$` skills, that it works on the user's own machi
 
 **Capabilities:** Read, Write. **Keywords:** perturb-seq, crispr, single-cell, anndata, curation, provenance. **Release notes:** "Initial Codex edition: five commands and three skills that drive the cassette command-line tool."
 
-**Links:** website `https://github.com/arunvenkatadri/cassette`; support `.../issues`; privacy `.../blob/main/plugins/cassette-skills-codex/PRIVACY.md`.
-The pages say terms of service and the other URLs are optional for a skills-only plugin; no terms page exists, so none is given. The privacy
-URL points at `main`, so the file must be merged before submitting.
+**Links (paste these into the portal form if it asks):**
+
+| Field | Value |
+| --- | --- |
+| Website (`websiteURL`) | `https://github.com/arunvenkatadri/cassette` |
+| Support (`supportURL`) | `https://github.com/arunvenkatadri/cassette/issues` |
+| Privacy policy (`privacyPolicyURL`) | `https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills-codex/PRIVACY.md` |
+| **Terms of service (`termsOfServiceURL`)** | `https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills-codex/TERMS.md` |
+
+**Terms of service is required by the portal, although the documentation says otherwise.** The pages read on 2026-12-30 say the four listing URLs
+are "optional for ZIP uploads, for skills-only plugins" and that "Skills-only metadata validation doesn't require all four URLs". The owner's upload
+of the first ZIP was answered with "Terms of service URL is required." The portal is the authority, so the first version of this guide was wrong on
+this point. The field is `interface.termsOfServiceURL` (`extensions.com.openai.interface` in the portable manifest; checked again against the
+pages on the day of the fix: the field name is unchanged, and `plugin_terms_of_service_url_*` are the only error codes for it, all about type, emptiness,
+HTTPS and length, none about it being missing). Do not assume the website, support and privacy fields are all that the form checks: the form may
+require other fields the pages call optional, so read its list of missing items in full before each re-upload. The page is `TERMS.md` in the plugin
+folder; both it and the privacy page point at `main`, so they must be merged before they resolve and before submitting.
 
 **Developer name:** the manifest says "Cassette contributors"; the directory replaces it with the verified identity's name (expect the
 `developer_name_defaulted` notice). **Icon:** as in Part 1, the owner's design, 1024 px; the pages ask for a square image of at least 48 px
@@ -478,6 +492,9 @@ it in the portal and answer from the facts here.
 - **Does it send data to other services?** No. The plugin makes no network requests, and Cassette makes none when it runs these subcommands.
 - **Restricted data (4.2b):** none requested: no payment data, health records, government identifiers or credentials.
 - **Commerce:** none (`review.commerce` is not set; no prices, subscriptions or links to purchases in the text).
+- **Terms of service:** `TERMS.md`: free open-source instructions under Apache-2.0, provided as is as sections 7 and 8 of the licence state, no hosted
+  service, no account, no fees, nothing collected (see `PRIVACY.md`), the user is responsible for the files they run it on, support best effort through
+  GitHub issues. It names no company, no governing law and no contact address, and promises nothing beyond the licence.
 - **Under 18 / audience:** not directed at children; suitable for a general audience.
 - **Credentials, hooks, background processes, MCP servers, scripts:** none.
 - **Files and sandbox:** the commands read and write any local path they are given, with the user's permissions. `export` and `upgrade` refuse
@@ -504,7 +521,12 @@ it in the portal and answer from the facts here.
 6. Wait for the skill scans (up to 2 hours). Fix every finding by editing the folder, re-running step 2 and using **Upload plugin to fix issues**.
 7. Check the listing fields against C5, and **Review information** for anything the portal wants that the package does not provide.
 8. **Submit for review** and answer the attestations (C6). Feedback comes by email. When approved, **Publish plugin** when you choose.
-9. Later versions: raise `version` in `plugin.json` (the portal refuses a reused version without confirmation), re-run step 2, and upload a new ZIP
+9. **Re-uploading after a fix, before anything is published** (for example the missing terms URL): rebuild the ZIP (step 2) from the merged `main` and
+   use **Upload plugin to fix issues** on the same draft. The pages require a new `version` only for a *new release* of a published plugin
+   (`plugin_version_unchanged`: "reusing the published version requires confirmation"); for a draft that was never published, the fix flow
+   mentions no version rule, so the version stays 0.1.1. If the portal does ask you to confirm the same version, confirm it. A version bump would
+   also have to match the package version in every manifest (a test enforces it), so it is a release, not a Codex-only change.
+10. Later versions: raise `version` in `plugin.json` (the portal refuses a reused version without confirmation), re-run step 2, and upload a new ZIP
    to the same plugin. Changing skills or metadata always needs a new ZIP and review.
 
 ## C8. If the directory is not possible

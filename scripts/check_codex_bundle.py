@@ -307,12 +307,13 @@ def check(folder: str | Path) -> list[Finding]:
         _image(f, data, bad)
 
     # --- README, privacy note, licence
-    for need in ("README.md", "PRIVACY.md", "LICENSE"):
+    for need in ("README.md", "PRIVACY.md", "TERMS.md", "LICENSE"):
         if not (root / need).is_file():
             bad("house", need, "missing")
-    readme = root / "README.md"
-    if readme.is_file() and len(re.sub(r"```.*?```", "", readme.read_text(), flags=re.S).split()) < 40:
-        bad("house", readme, "fewer than 40 words outside code blocks")
+    for page in ("README.md", "PRIVACY.md", "TERMS.md"):
+        path = root / page
+        if path.is_file() and len(re.sub(r"```.*?```", "", path.read_text(), flags=re.S).split()) < 40:
+            bad("house", path, "fewer than 40 words outside code blocks")
     return out
 
 
@@ -420,6 +421,11 @@ def _manifest(doc: dict, root: Path, bad) -> None:
     for key in ("privacyPolicyURL", "supportURL"):
         if key not in iface:
             bad("house", mp, f"interface.{key} is optional for a skills-only upload, but the guidelines require a published privacy policy and support contact")
+    for key, fname in (("privacyPolicyURL", "PRIVACY.md"), ("termsOfServiceURL", "TERMS.md")):
+        if isinstance(iface.get(key), str) and not iface[key].endswith(f"/{fname}"):
+            bad("house", mp, f"interface.{key} should point at the {fname} in this folder, as it will be on the main branch")
+    if "termsOfServiceURL" not in iface:
+        bad("house", mp, "interface.termsOfServiceURL: the docs call it optional for a skills-only plugin, but the portal answered 'Terms of service URL is required' (2026-12-30)")
     prompts = iface.get("defaultPrompt", [])
     if isinstance(prompts, str):
         prompts = [prompts]
