@@ -14,13 +14,13 @@ command-line tool and the Python package.
 In Claude Code:
 
 ```bash
-/plugin marketplace add arunvenkatadri/cassette
-/plugin install cassette@cassette
+/plugin install cassette --marketplace arunvenkatadri/cassette
 ```
 
-The plugin needs [uv](https://docs.astral.sh/uv/) on your PATH and a Python from 3.11 to 3.13 that uv can find. The first start
-downloads the locked Python packages (52 of them, about 320 MB unpacked, mostly pyarrow, scipy, pandas and numpy) into uv's cache, so it
-can take a minute or more; later starts reuse the cache.
+This is the full plugin: it starts a local MCP server. It needs [uv](https://docs.astral.sh/uv/) on your PATH. The first start downloads
+the `cassette-bio` package from PyPI together with its Python dependencies (pandas, scanpy and others), so it can take a
+while, and later starts reuse uv's cache. The repository also holds a lighter plugin, `cassette-skills`, with no server; see
+[the project README](https://github.com/arunvenkatadri/cassette#claude-code-plugin) for which to pick.
 
 ## What you get
 
@@ -45,40 +45,36 @@ All of them call one local MCP server, `cassette`, with six tools: `validate_des
 - It does not analyse expression data, call hits, or correct batch effects. It checks metadata and makes splits.
 - "Leakage-safe" means whole groups (perturbations, cell lines, donors) are assigned to exactly one split. The check does not know about
   shared batches, paralogs or genes in the same complex that land on opposite sides of a split.
-- Inputs are CSV/TSV design files and `.h5ad` files. Other single-cell formats (10x `.h5`, loom, mtx) are not read by the plugin; convert
-  them to `.h5ad` first, or use the command-line tool from the project repository (`pip install` from GitHub, see its README).
-- The experiment-proposer benchmarks and the `cassette` command-line tool are not part of this plugin.
-- It makes no network requests of its own and has no account or telemetry.
+- Inputs are CSV/TSV design files, `.h5ad` files and the other formats scanpy reads (10x `.h5`, loom, mtx, 10x directories).
+- The experiment-proposer benchmarks and the `cassette` command-line tool are not part of the server's tools.
+- It has no account and no telemetry.
 
 ## Network, files and data
 
 **Network.** The MCP server never opens a network connection: it speaks to Claude Code over stdin/stdout, and Cassette's own code
-makes no network calls (a search of `cassette/` and `server.py` finds no HTTP client or socket code). The only network traffic is `uv`,
-when it starts the server for the first time (or after the cache is cleared): it downloads the packages pinned in `uv.lock` from PyPI (`pypi.org` and `files.pythonhosted.org`), checks their hashes, and runs
-nothing else from the internet. The packages are installed from wheels only (`--no-build`), from the lockfile only (`--frozen`).
-Claude Code itself talks to Anthropic as usual; whatever a tool returns is shown to Claude like any other tool output.
+makes no network calls. The only network traffic is `uvx`, when it starts the server for the first time (or after the cache is cleared
+or the version changes): it downloads `cassette-bio` and its dependencies from
+PyPI (`pypi.org`, `files.pythonhosted.org`). Dependency versions are resolved at that time within the ranges in `pyproject.toml`; they are
+not pinned by a lockfile. Claude Code itself talks to Anthropic as usual; whatever a tool returns is shown to Claude like any other tool output.
 The project repository also has scripts that download public datasets (scPerturb, Gene Ontology, STRING, Reactome, Complex Portal,
-DepMap, GenePT); they are not in this plugin, and nothing in the plugin runs them.
+DepMap, GenePT); nothing in the plugin runs them.
 
 **Files, with no sandbox.** The tools read and write local paths that you or Claude name, with the permissions of your user account.
-Nothing restricts them to your project folder. Relative paths are resolved against the folder Claude Code was started in
-(`CLAUDE_PROJECT_DIR`). `export` and `upgrade_design` create new files and refuse to replace an existing output unless `overwrite` is
-true; the `dub` command is written to ask you before it passes that. Claude Code asks before it calls an MCP tool unless you allow the tool in your settings,
-so review the paths in each call.
+Nothing restricts them to your project folder. Relative paths are resolved against the folder Claude Code was started in. `export` and
+`upgrade_design` create new files and refuse to replace an existing output unless `overwrite` is true; the `dub` command is written to
+ask you before it passes that. Claude Code asks before it calls an MCP tool unless you allow the tool in your settings, so review the
+paths in each call.
 
 **Data.** Cassette reads your design files and datasets on your machine and does not store them anywhere else. Its output is files you
 choose to write, plus the text of tool results that Claude sees. There are no credentials and no `userConfig`. See the
 [privacy notes](https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette/PRIVACY.md).
 
-## How the server is packaged
+## Which source it runs
 
-Claude Code starts the server with `uv run --frozen ... server.py` inside the plugin folder, using the locked environment in
-`pyproject.toml` and `uv.lock`. The server's own source is a copy of `src/cassette` in `cassette/` (generated by
-`scripts/build_plugin_bundle.py` in the repository, and checked by a test), because the `cassette-bio` package is not on PyPI yet. The
-Python packages come from PyPI wheels pinned by hash in `uv.lock`; nothing is fetched from GitHub when the server starts.
-
-The Codex plugin in `.codex-plugin/` shares the skills and uses its own launcher (`.codex.mcp.json`), which starts the server with `uvx`
-from the `v0.1.0` tag of the GitHub repository. That file is for Codex only; Claude Code does not read it.
+The server command is `uvx --from "${CASSETTE_SOURCE:-cassette-bio==0.1.1}" cassette mcp`. Set `CASSETTE_SOURCE`
+before starting Claude Code to run a checkout, a wheel or another tag instead. The Codex plugin in `.codex-plugin/` shares the skills and
+uses its own launcher (`.codex.mcp.json`), with the same default. This plugin is not listed in the Claude plugin directory, because the
+directory accepts local MCP servers only from Verified organisations; see `cassette-skills` for the version that can be.
 
 ## Support
 

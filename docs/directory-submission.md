@@ -1,169 +1,219 @@
 # Claude plugin directory: submission material
 
-Draft material for submitting `plugins/cassette` to the [Claude plugin directory](https://claude.com/docs/directory/publish.md).
-It was prepared against the directory's rules as published on 2026-12-27 (sources at the end). Nothing has been submitted. Anthropic can
-change the rules, so re-read the checklist before you submit.
+Material for listing Cassette in the [Claude plugin directory](https://claude.com/docs/directory/publish.md). Nothing has been submitted.
 
-## 1. How the plugin meets the rules
+## 1. What the portal said, and what we do about it
 
-Result key: **pass** (checked here, by `claude plugin validate --profile directory --strict` or by a test in `tests/test_plugin.py`),
-**cannot verify** (only the portal, the security scan or a reviewer can tell). Quoted text is from the
-[pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist.md) unless stated.
+The owner ran **Validate** in the developer portal on `main` at b9a34b7 with plugin path `plugins/cassette` (the full plugin with a local MCP
+server). The result was 3 blocking findings, 2 "will be refused" findings and 5 warnings. The decisive fact is that the owner's organisation
+is **not Verified**, and the directory accepts local MCP servers, scripts and package files only from Verified organisations. The pre-submission
+checklist only hinted at it (its pinning section opens with "If your organization has Verified status ...") and never said what happens
+otherwise; the portal says it outright, and the portal wins where the two differ.
 
-| Rule (result if broken) | State | What we did |
+Decision:
+
+- The directory submission is **`plugins/cassette-skills`**: Markdown skills, a manifest, an icon, a README, a privacy note and the licence.
+  It has no server, no code and no package files, so it contains nothing a non-Verified organisation may not ship. It is submitted under the
+  owner's personal organisation.
+- The full plugin `plugins/cassette` (skills plus the local server) stays in the repository for people who install from it directly,
+  which has no such restriction. It waits for Verified status before it can be listed.
+
+### Portal findings against `plugins/cassette-skills`
+
+`python scripts/check_directory_bundle.py plugins/cassette-skills` checks each clause below (labels B1 to B3 are the checker's) and the tests
+run it; the same checker flags the full plugin on the clauses it breaks. A pass here is our reading of the portal's text, not the
+portal's own check: the portal's Validate is the authority, and it has not been run on this folder.
+
+**Blocking 1** ("MCP servers that run on the user's computer only from Verified organizations"): **pass.** The folder has no `.mcp.json`,
+no `mcpServers` field and no server of any kind. `plugins/cassette` fails this clause by design.
+
+**Blocking 2** ("scripts, programs, and other restricted files only from Verified organizations"), clause by clause:
+
+| Clause (quoted from the finding) | Check | Result for `cassette-skills` |
 | --- | --- | --- |
-| "Submit a folder that contains `.claude-plugin/plugin.json`" (Blocks) | pass | `plugins/cassette/`; plugin path in the portal is `plugins/cassette` |
-| "Submit one plugin at a time" (Blocks) | pass | The marketplace lists one plugin |
-| "Keep every file that a hook, an MCP server command, or a script uses inside the plugin folder" (Blocks) | pass | `server.py`, `cassette/`, `pyproject.toml`, `uv.lock` are in the folder; no path climbs out |
-| "Commit regular files ... not symbolic links, Git submodules, or Git LFS pointer files" (Blocks) | pass | Test `test_bundle_has_no_stray_environment_or_build_files` |
-| No `.DS_Store` etc. (Blocks) | pass | Same test |
-| "Keep `export-ignore` ... out of every `.gitattributes`" (validation stops) | pass | The repository has no `.gitattributes` |
-| "Keep the repository under 50 MiB as GitHub archives it and ... fewer than 10,000 files ... every file in the plugin folder under 5 MiB" (stops) | pass | Archive of `main`: about 6.5 MB, 145 tracked files; largest plugin file 241 KiB |
-| `name`: lowercase letters, digits, hyphens (Blocks/Warning) | pass | `cassette` |
-| "Choose a name that no other organization's plugin uses" (Blocks if taken) | **cannot verify** | The portal's Validate is the only check ("Name is taken"). If taken, rename in `plugin.json`, the marketplace entry and the Codex manifest (a test keeps them equal) |
-| "Choose a name ... that can't be mistaken for an existing plugin, publisher, connector, or well-known brand" (held) | cannot verify | `author.name` is "Cassette contributors"; set it to the owner's real publisher name if wanted (change both manifests) |
-| "Set `description`, `author`, and `version`" (Warning) | pass | All three set |
-| "README of at least 40 words in the plugin folder ... words inside code blocks don't count" (Blocks) | pass | `plugins/cassette/README.md`, about 900 words; test counts prose only |
-| "`LICENSE` file in the plugin folder, or `license` in `plugin.json`" (Blocks) | pass | Both: `LICENSE` (Apache-2.0, identical to the repository's) and `"license": "Apache-2.0"`; `NOTICE` too |
-| "Keep every file that isn't an image or font under 256 KiB" (held) | pass | Largest is `uv.lock`, 247,029 bytes (241.2 KiB of 256). Only about 15 KiB of room: see the trade-offs |
-| "512 files or fewer" (held) | pass | 37 files |
-| "Include only text files ... complete PNG ... Any other binary file ... is held" (held) | pass | 36 text files and one PNG (`assets/icon.png`, 31,195 bytes) |
-| "Declare each MCP server with `command` and `args` or with `url`" (held) | pass | `.mcp.json`: `uv` and plain arguments |
-| "Pin every package that a launcher runs ... Start Python code with `uv run` from a lockfile, not with a PyPI version such as `uvx <package>==1.2.3`" (Blocks) | pass | `uv run` from `uv.lock`; the earlier `uvx --from git+...@v0.1.0` would have blocked ("Can't confirm which Python code runs") |
-| Python lockfile: no `[build-system]`, `[tool]`, `dynamic`, URL or path dependencies; "a `uv.lock` that has a wheel from PyPI for each package"; no `# /// script`; no `.python-version`, `.venv`, `requirements.txt`, `setup.py`, `Dockerfile` | pass | `plugins/cassette/pyproject.toml` and `uv.lock` (64 packages, all with wheels on `files.pythonhosted.org`). Tests: `test_bundle_pyproject_follows_lockfile_rules`, `test_bundle_lockfile_uses_only_pypi_wheels`, `test_bundle_has_no_stray_environment_or_build_files` |
-| `.mcp.json` entry: the canonical `uv run --directory ... --project ... --frozen --isolated --no-dev --no-build --no-config --no-python-downloads ${CLAUDE_PLUGIN_ROOT}/server.py`, "options in this order" | pass | Identical; test `test_bundle_mcp_config_is_the_canonical_locked_launch` |
-| "keep `PATH` and variables that start with `NODE_`, `NPM_CONFIG_`, `BUN_`, `UV_`, or `PYTHON` out of the server's `env`" (Blocks) | pass | The server has no `env` |
-| No `.npmrc`, `bunfig.toml`, `uv.toml` (Blocks with a launcher) | pass | None present |
-| "In the command ... write each path in full from `${CLAUDE_PLUGIN_ROOT}`, with no other variable ... or inline program" (Blocks) | pass | Only `${CLAUDE_PLUGIN_ROOT}` |
-| "Start each local MCP server by running a file in the plugin with plain arguments" (held) | pass | Runs `server.py` |
-| Even a compliant `uv run --frozen` is "still held, because the package's own dependencies resolve at install time. The finding is **Runs a pinned npx or uvx package**"; a non-shell file run by a server is held as "**Scripts the validator couldn't follow**" | **expect a reviewer hold** | Unavoidable for any Python server; a hold "isn't a rejection" but the first version waits for a person |
-| "If your organization has Verified status, a plugin can run packages from npm or PyPI" (section on pinning) | **cannot verify** | The page does not say what happens for an organization without Verified status. The portal's Validate will show it. Verified status is requested in the portal (Help and appeals, Request verified) and needs a paid plan and a proven domain |
-| "Keep real credentials out of every file"; sensitive values through `userConfig` (Blocks) | pass | No credentials, no `userConfig`; no environment variable is read and sent anywhere |
-| "Describe in the README everything the plugin runs, sends, or fetches"; "Commit readable source instead of compiled, packed, or minified code" (scan) | pass, scan result cannot be verified | README "Network, files and data" and `PRIVACY.md`; `network.hosts` lists `pypi.org` and `files.pythonhosted.org`; all Python is readable source |
-| "A first submission that fails the security scan is rejected" | cannot verify | The scan runs only after submission; categories include "Sends data to an undisclosed destination". Nothing in the plugin sends data anywhere |
-| Icon (listing field `icon`): square PNG or JPEG, 512 to 2048 px, under 2 MB; SVG and WebP not accepted ([publish docs](https://claude.com/docs/directory/publish.md)) | pass | `assets/icon.png`, 1024 x 1024 PNG, original artwork (`scripts/make_plugin_icon.py`). Only used if saved the first time you submit |
-| Listing URLs (`documentationUrl`, `supportUrl`, `privacyPolicyUrl`) are https and set in `plugin.json` | pass | Set; they point at the GitHub repository (README, issues, PRIVACY.md) |
-| `claude plugin validate ./plugins/cassette --profile directory --strict`, and `claude plugin validate .` for the marketplace | pass | Both print "Validation passed" (Claude Code 2.1.346); `tests/test_plugin.py` runs them |
-| Local MCP servers run only in Claude Code and Cowork on a computer ([platform support](https://claude.com/docs/plugins/platform-support.md)) | note | Say so in the listing: Claude chat and Cowork in the cloud do not run this server |
+| Files that "isn't Markdown, text, JSON, YAML, or a PNG, JPEG, GIF, WebP, or ICO image" (whatever the name) | B2.1, by content | pass: 13 Markdown/text/JSON files and one PNG; no SVG |
+| "each that starts with #!" | B2.2 | pass |
+| "each that the plugin's text names in a command of a shell or an interpreter" | B2.3 | pass: no bundle file is named in a `bash`, `sh`, `python`, `node` ... command (and there is nothing runnable to name) |
+| "or that has lines of code outside a fenced code block" | B2.4 | pass: every command is inside a fenced block; prose mentions subcommands and options only inside a sentence. The check flags lines that start like a command, indented lines and lines that are only inline code. README, LICENSE and NOTICE are exempt in the portal's text; the README is checked anyway |
+| "each package manager's configuration file or list of packages" | B2.5 | pass: no `package.json`, `requirements.txt`, `pyproject.toml`, `uv.lock` or the like |
+| "each .txt file in a requirements folder"; "each build file" | B2.6 | pass |
+| "each file that an install leaves out or replaces, such as .claude-directory-proof.json"; "each CLAUDE.md, CLAUDE.local.md, and AGENTS.md in upper or lower case" | B2.7 | pass (the repository's `AGENTS.md` is at the repository root, outside the plugin folder) |
+| JSON files: not "in a .claude folder", not "named like one of Claude Code's own", no "hooks, env, permissions, or a server's command", not over 1 MiB | B2.8 | pass: the only JSON is `.claude-plugin/plugin.json` |
+| "each hooks.json, .lsp.json, and monitors.json", "each such .mcp.json", files in `output-styles/` | B2.10 | pass: none |
+| Markdown "in another commands or agents folder that has hooks, mcpServers, a tool grant, or a ! shell line" | B2.11 | pass: no `commands/` or `agents/` folder; no skill has `allowed-tools`, hooks or a leading `!` line |
+| "each node_modules, .claude/skills ... folder, each .claude-plugin folder but the plugin's own, each JSON or YAML file in egress/, and each file in .claude-plugin that isn't plugin.json, an image, or a marketplace.json" | B2.12 | pass: `.claude-plugin/` holds `plugin.json` and `icon.png` only |
+| "each file whose path holds a character or a name that not every computer keeps" | B2.13 | pass: lowercase names, no colons, no Windows device names |
+| "export again without metadata or remove each image that looks like it holds a zip archive" | B2.14 | pass: the PNG has no text or EXIF chunks and no archive signature |
+| "put a backtick before each such @" | B2.17 | pass: there is no `@` anywhere in the folder (the install line uses `--marketplace`, which the validator itself recommends) |
+| "save each text file as UTF-8 with no NUL bytes" | B2.1 | pass |
+| "keep files other than images to 500 KiB together" | B2.15 | pass: 45,513 bytes (44 KiB) |
+| "no line that a warning says a community plugin must take out" (lines that change where packages come from) | B2.16 | pass: no index, registry or proxy settings anywhere; the checker also rejects any install command or package launcher in any text |
+| "In documentation, link to the package manager's own instructions instead" | n/a | done: each skill links to the PyPI project page, `https://pypi.org/project/cassette-bio/`, and contains no install command. See "Install wording" below |
+| "To ship a skill or instructions for Claude, put them in skills/" | n/a | done: eight skills under `skills/` |
+| "put the plugin in a subfolder and submit that folder" | n/a | done: submit `plugins/cassette-skills` |
 
-### Where the first summary of the rules was wrong or incomplete
+**Blocking 3** ("fields outside the allowed lists only from Verified organizations"): **pass.** `plugin.json` has `name`, `displayName`,
+`version`, `description`, `author`, `license`, `homepage`, `repository`, `keywords` (all read by Claude Code) and the listing fields `icon`,
+`documentationUrl`, `supportUrl` and `privacyPolicyUrl` (the finding's own example of a field only the directory reads). It has no `network`
+field (the earlier manifest had one; the skills plugin makes no network requests, so there is nothing to declare), no
+`mcpServers`, `hooks`, `commands` or `agents`, no repeated field, and no text field over 1,000 bytes. There is no `package.json`.
 
-| Summary said | The published rules say |
+**Will be refused** ("Only Verified organizations can run commands from hooks, local MCP servers, a headersHelper, monitors, settings,
+or inline shell"): **pass.** None of those exist in the folder. The skills tell Claude to run `cassette` commands in the user's terminal;
+that is an instruction to Claude, not a command the plugin runs, and Claude Code asks the user before it runs it. (Whether the portal's scan
+treats fenced shell blocks in a skill as "inline shell" is not stated; the portal's `!` shell-line syntax is not used.)
+
+**Warnings:**
+
+| Warning | Result |
 | --- | --- |
-| uvx / unpinned launchers are rejected | Correct. `uvx <package>==1.2.3` is also Blocked: Python must start with `uv run` from a lockfile |
-| `uv run --frozen/--locked` with a committed `uv.lock` and `--directory ${CLAUDE_PLUGIN_ROOT}` is enough | Not enough on its own: the options must be exactly the canonical set in the given order (`--project`, `--isolated`, `--no-dev`, `--no-build`, `--no-config`, `--no-python-downloads`), the lock needs a PyPI wheel for every package, and the result is still held for a reviewer. The section opens with an "If your organization has Verified status" condition that the page never explains for others |
-| "No `[build-system]`" | Also no `[tool]` tables, `dynamic`, URL or path dependencies, `# /// script`, `.python-version`, `.venv`, `requirements.txt`, `setup.py`, `Dockerfile` |
-| No binaries except images/fonts; files under 256 KiB; at most 512 files | Right numbers, but these are "held for a reviewer", not blocked. Images must be complete PNG/JPEG/GIF/WebP |
-| LICENSE and README of at least 40 words inside the bundle | Right. The README must be in the plugin folder (not the repository root); code-block words do not count; `license` in `plugin.json` can replace a LICENSE file |
-| Name not reserved or taken | Right (Blocks); look-alikes and brand names are held, not blocked |
-| Credentials through `userConfig` | Right (`sensitive: true`); not applicable here |
-| Security scan on each version; a failed first scan is a rejection | Right |
-| Undisclosed network destinations are a common rejection | Right ("Sends data to an undisclosed destination"); the README has to describe "everything the plugin runs, sends, or fetches", and a complete README "doesn't make a behavior allowed" |
+| An unknown field ("remove it, unless it's a listing field that only the directory reads") | pass: `network` is gone; the remaining non-Claude fields are the directory's listing fields |
+| `icon` "is read only by the directory" | expected and accepted: it is a listing field |
+| The `cassette` server "is a local stdio server that runs in Claude Code and Cowork, not on claude.ai" | gone: no server |
+| "Move the icon to .claude-plugin/icon.png ... If icon names the old path, change it" | done: `icon` is `./.claude-plugin/icon.png` |
+| "one image was let through" | the one image is the icon (a placeholder, see below) |
 
-## 2. Design chosen for the Claude Code launch
+Also checked locally: `claude plugin validate ./plugins/cassette-skills --profile directory --strict` and `claude plugin validate .` pass
+(Claude Code 2.1.346), and the plugin installs from this repository's marketplace into a throwaway config directory.
 
-Two designs pass the written rules.
+### Install wording
 
-1. **Vendored source plus locked dependencies (chosen).** The plugin folder carries a generated copy of the core modules and a
-   `uv.lock` of PyPI wheels; `.mcp.json` is the canonical `uv run --frozen ...`. It works today, before the package is on PyPI.
-2. **Depend on `cassette-bio==0.1.0` from PyPI in the lock.** Smaller (no copy), but impossible before the package is uploaded, and
-   the lock would hold the project's own wheel.
+The finding says to "link to the package manager's own instructions" in documentation. The skills therefore say only: if the shell
+reports `cassette` is not found, stop, say the Cassette command-line tool is installed separately, and give the PyPI project page
+(`https://pypi.org/project/cassette-bio/`, "the package is named cassette-bio; it provides the command and needs Python 3.11 or newer"). They never write `pip install ...` or any launcher, and they tell Claude not to install it itself. The PyPI page of release 0.1.0
+still shows the old README (it says the package is not on PyPI yet); release 0.1.1 replaces it, so the page is only helpful once 0.1.1 is published.
 
-Trade-offs of design 1:
+### What the skills-only edition can and cannot do, compared with the full plugin
 
-- The source is duplicated. `scripts/build_plugin_bundle.py` writes the copy, and `test_bundle_is_in_sync_with_source` fails when it is stale.
-- scanpy is left out, so the plugin cannot read 10x `.h5`, loom or mtx files (it reads `.h5ad` and design files). With scanpy the lock was 420 KB,
-  over the 256 KiB per-file limit. The error message says what to do.
-- `uv.lock` is 15 KiB under the limit. A new dependency may push it over; a test fails at 252 KiB.
-- The old `CASSETTE_SOURCE` override cannot exist in the Claude config: `${CLAUDE_PLUGIN_ROOT}` is the only variable allowed in the command.
-  It still works for Codex, which keeps its `uvx --from` launch unchanged.
-- The compliant launch is still held for a reviewer (above). The first install downloads about 125 MB of wheels (about 320 MB unpacked).
+| | `cassette-skills` | `cassette` (full) |
+| --- | --- | --- |
+| Commands and skills | the same five commands and three skills, rewritten for the command line | same |
+| How Claude reaches Cassette | runs `cassette ...` in your terminal (you approve each call, or allow the pattern) | calls six MCP tools |
+| Install | needs the `cassette` command installed separately; without it each skill stops and says so | needs only `uv`; fetches the package from PyPI on first start |
+| Inputs | everything the command line reads, including 10x `.h5`, loom and mtx (it uses the full package) | the same (the full plugin uses the full package since this change) |
+| Output files | reads the written split and manifest files | gets the same data from tool results |
+| Network | none by the plugin; installing the command is the user's step | uv downloads packages on first start |
+| Directory | listable by a non-Verified organisation | needs Verified status |
+| Trade-offs | no structured tool calls, so more shell approvals; behaviour depends on Claude following the Markdown steps (the tests check the commands and JSON keys the skills name against the real CLI, not Claude's behaviour) | structured results, but cannot be listed yet |
 
-**Only after PyPI:** nothing blocks the submission on PyPI. After `cassette-bio` is published, the vendored copy can be dropped
-(steps in `CONTRIBUTING.md`, "Releasing"). That would not remove the reviewer hold, and the directory page does not say whether it treats
-a PyPI package differently from vendored source.
+## 2. Listing for `cassette-skills`
 
-**One residual risk:** `.codex.mcp.json` sits in the same plugin folder and launches with `uvx`. The scanner is documented to read
-`.mcp.json`; whether it reads `.codex.mcp.json` is not documented. If the portal's Validate flags it, submit from a branch or tag that
-omits the Codex files (the Codex plugin is not part of this submission), or move that config out of `plugins/cassette/`.
+**Name:** Cassette skills (`cassette-skills`). The `name` rule is lowercase letters, digits and hyphens, built around the product name, not a
+reserved word; whether another organisation already uses it can only be checked in the portal (a clash blocks; rename in the manifest,
+the marketplace entry and the test constants if so). The portal did not flag the name `cassette` for the full plugin, which suggests
+that name is free too, but nothing says it is reserved for this organisation.
 
-## 3. Listing
+**Category:** Science / research (the marketplace entry uses `science`; pick the closest portal category).
 
-**Name:** Cassette (`cassette`)
-
-**Category:** Science / research (the marketplace entry uses `science`; pick the closest portal category)
-
-**Short description (one line):** Curate perturbation-screen data (Perturb-seq / CRISPR screens): validate design files, compare screens before pooling, make leakage-safe splits and export with a provenance manifest.
+**Short description:** Skills for curating perturbation-screen data (Perturb-seq / CRISPR screens) with the Cassette command-line tool: validate design files, compare screens before pooling, make leakage-safe splits, export with a provenance manifest.
 
 **Long description:**
 
-> Cassette helps Claude check and prepare Perturb-seq and CRISPR screen data. It validates screen design files line by line, explains
-> what differs between screens (MOI, donor, cell line, protocol) before you pool them, makes train/validation/test splits that hold out
-> whole perturbations, cell lines or donors, and exports a copy of a dataset with a provenance manifest: inputs, checksums, software
-> versions, every transformation, and where each metadata value came from (read, inferred, curated, guessed or missing).
+> Cassette skills teach Claude to check and prepare Perturb-seq and CRISPR screen data with the Cassette command-line tool. They
+> validate screen design files line by line, explain what differs between screens (MOI, donor, cell line, protocol) before you pool them,
+> make train/validation/test splits that hold out whole perturbations, cell lines or donors, and export a copy of a dataset with a
+> provenance manifest: inputs, checksums, software versions, every transformation, and where each metadata value came from (read,
+> inferred, curated, guessed or missing).
 >
-> It adds five commands, which run only when you call them (`/cassette:record`, `rewind`, `compare`, `splice`, `dub`), and three skills
-> that Claude uses when they fit (`curate-screen`, `compare-screens`, `fair-benchmark`). All of them call one local MCP server with six
-> tools. It runs on your computer, reads and writes the paths you or Claude name, and keeps no copy of your data.
+> It adds five commands that run only when you call them (`/cassette-skills:record`, `rewind`, `compare`, `splice`, `dub`) and three skills
+> that Claude uses when they fit (`curate-screen`, `compare-screens`, `fair-benchmark`). The plugin is only instructions: it has no server, no code
+> and no hooks. Claude follows them by running the `cassette` command in your terminal, so the command-line tool must be installed
+> separately (the plugin links to its PyPI page and does nothing else if it is missing).
 >
-> It checks metadata and makes splits. It does not analyse expression data, call hits, correct batch effects, or tell you whether a
-> screen is good. It needs Claude Code (or Cowork on a computer) and [uv](https://docs.astral.sh/uv/). The first start downloads about
-> 125 MB of Python packages from PyPI.
+> It checks metadata and makes splits. It does not analyse expression data, call hits, correct batch effects, or tell you whether a screen is good.
 
 **Keywords:** perturb-seq, crispr, single-cell, anndata, curation, provenance
 
-**Links:** homepage and repository `https://github.com/arunvenkatadri/cassette`; documentation `.../blob/main/plugins/cassette/README.md`;
-support `.../issues`; privacy `.../blob/main/plugins/cassette/PRIVACY.md`. Licence Apache-2.0.
+**Links:** homepage and repository `https://github.com/arunvenkatadri/cassette`; documentation `.../blob/main/plugins/cassette-skills/README.md`;
+support `.../issues`; privacy `.../blob/main/plugins/cassette-skills/PRIVACY.md`. Licence Apache-2.0.
 
-## 4. Answers to the form's questions
+**Icon:** `plugins/cassette-skills/.claude-plugin/icon.png` is the owner's design (a cream cassette on dark navy, two orange reels joined by a
+teal double helix), resized to a 1024 x 1024 PNG with no metadata chunks and no archive signature (the directory takes a square PNG or JPEG
+of 512 to 2048 px under 2 MB, not SVG). Other sizes and the original 1254 px file are in `design/icons/owner/`, outside the bundle. At 48 px
+the helix rungs and the two small dots are marginal; `design/icons/owner/small-size-variant.svg` is a simplified option, not applied.
+**The portal may take the icon only the first time the plugin is saved or submitted**, so settle the design before the first submission.
 
-The portal asks the data-handling questions in its own words; these are the facts to answer from.
+## 3. Answers to the form's questions
 
-- **Does the plugin process personal data?** Only if the user's own files contain it (donor identifiers, for example). It reads those
-  files on the user's machine, returns reports to Claude as part of the conversation, and does not store or transmit data itself.
-- **Does it send data to other services?** No. Cassette's code makes no network calls. `uv` downloads the locked packages from PyPI
-  (`pypi.org`, `files.pythonhosted.org`) on first start. Tool results are seen by Claude like any tool output.
-- **Retention:** none by the plugin. Files it writes (splits, exports, manifests) stay where the user put them. A manifest records the
-  input and output paths, checksums, the command line, software versions and the platform string.
+- **Does the plugin process personal data?** Only if the user's own files contain it (donor identifiers, for example). The plugin is
+  instructions; the Cassette command-line tool reads those files on the user's machine, and what it prints is read by Claude as part of the
+  conversation. The plugin stores and transmits nothing itself.
+- **Does it send data to other services?** No. The plugin makes no network requests, and Cassette makes none when it runs these
+  subcommands. The user installs the command separately from PyPI.
+- **Retention:** none by the plugin. Files the commands write (splits, exports, manifests, curated designs and their sidecars) stay where the user put them.
 - **Under 18:** not directed at children.
 - **Credentials:** none; no `userConfig`.
-- **Files and sandbox:** the tools read and write any local path named to them, with the user's permissions, with no sandbox. `export`
-  and `upgrade_design` refuse to replace an existing output unless `overwrite` is true; the `dub` command asks before passing it.
-- **Hooks, background processes, other MCP servers:** none. No hooks, no agents.
+- **Files and sandbox:** the commands read and write any local path they are given, with the user's permissions and no sandbox. `export` and
+  `upgrade` refuse to replace an existing output unless `--force` is given, and the skills ask first.
+- **Hooks, background processes, MCP servers, scripts:** none.
 - **What it does not do:**
+  - it does not install the command-line tool, and without it each skill only explains how to get it;
   - it does not analyse expression data, call hits, or correct batch effects;
-  - "leakage-safe" means whole groups (perturbations, cell lines, donors) go to exactly one split; it does not know about shared
-    batches, paralogs or genes in the same complex that fall on opposite sides of a split;
-  - it does not read 10x `.h5`, loom or mtx files in this plugin;
-  - it does not run on Claude chat or Cowork in the cloud (local servers are ignored there);
-  - it does not include the experiment-proposer benchmarks. The project's own benchmarks
-    ([findings](proposer-findings.md)) are retrospective, on one K562 essential-gene screen, with modest or negative results; no claim about
-    proposing experiments, and none about improving model accuracy, is made for the plugin.
+  - "leakage-safe" means whole groups (perturbations, cell lines, donors) go to exactly one split; it does not know about shared batches,
+    paralogs or genes in the same complex that fall on opposite sides of a split;
+  - it does not include the experiment-proposer benchmarks. The project's own benchmarks ([findings](proposer-findings.md)) are
+    retrospective, on one K562 essential-gene screen, with modest or negative results. No claim about proposing experiments, and none about
+    improving model accuracy, is made for the plugin.
+  - it does not claim to replace the MCP server: the tools `validate_design`, `compare_screens`, `make_splits`, `export`, `trace_provenance` and
+    `upgrade_design` belong to the full plugin and are not part of this listing.
 
-## 5. Steps for the owner in the portal
+## 4. Verified status
 
-I did not log in or submit anything. These need the owner's account.
+What it would unlock, per the portal's findings: local MCP servers, scripts and other restricted files, and fields outside the allowed
+lists, so the full `cassette` plugin could be listed. It also decides whether a plugin may run packages from npm or PyPI (the
+pre-submission checklist's pinning section opens with "If your organization has Verified status, a plugin can run packages from npm or
+PyPI").
 
-1. Merge the pull request that adds this bundle (the portal reads the tracked branch or tag, so it has to be on `main`, or tag a commit).
-2. Confirm the plan and role: a paid claude.ai plan (Team or Enterprise), role Owner or one that can submit
-   ([confirm you can submit](https://claude.com/docs/directory/publish.md#confirm-you-can-submit-to-the-directory)). Connect the GitHub account at claude.ai that can push to `arunvenkatadri/cassette`.
-   The first organization to submit a repository folder holds the listing, so submit from the organization that should own it.
-3. Open <https://claude.ai/directory/manage>, **Submit new**, **Plugin bundle**. Repository `arunvenkatadri/cassette`, plugin path
-   `plugins/cassette`, tracked branch `main` (or a tag; a tag means each release changes the tag).
-4. Select **Validate**. Read every finding. Expect: no **Blocks**; a **Policy hold** for the locked `uv run`; possibly a note on name
-   availability ("Name is taken" blocks) and on `.codex.mcp.json` (see section 2). Fix and **Re-validate**.
-5. Listing details: use section 3. The icon is taken from `plugin.json` only the first time you save or submit.
-6. Data-handling and Compliance steps: use section 4; give a contact email for the compliance step (it is not in the repository).
-7. Review and submit; choose how the directory finds new commits (GitHub push webhook or scheduled check) and whether to auto-publish.
-8. Expect status Scanning, then In review (the reviewer hold). Status and appeals: `directory@anthropic.com` or Get help in the portal.
-9. Optional: request Verified status (portal, Help and appeals, Request verified) if the portal says a plugin that runs PyPI packages needs it.
-10. Optional: run `claude plugin eval` (the checklist recommends comparing output with and without the plugin).
+**Open question:** even for a Verified organisation, the "will be refused" finding says a command may point at "a plain shell script ...
+no package launcher such as npx, uvx, pipx, or bun (naming one counts too), and no command that can install or change packages, such as npm
+ci, npm prune, or uv run". The checklist's Python recipe, by contrast, is a `uv run --frozen ...` entry in `.mcp.json`. The two statements
+disagree on whether a Verified organisation may run `uv run` at all. The earlier locked launch (vendored code, committed `uv.lock`, `uv run
+--frozen`; commit b9a34b7) may therefore still be refused after the organisation is Verified. Ask `directory@anthropic.com` or use Help and
+appeals in the portal before putting more work into it. The checklist also says that even a compliant `uv run` is held for a human review.
+
+**How to request it:** in the developer portal, Help and appeals, Request verified. Per the docs read for this work, it needs a paid plan and a
+proven domain, and Anthropic decides. Requesting it is the owner's step; nothing here does it.
+
+## 5. Codex
+
+Codex has its own plugin directory with its own rules, which were not checked here beyond OpenAI's build page. What was tested: the same
+folder installs in Codex unchanged. `codex plugin marketplace add <repo>` followed by `codex plugin add cassette-skills@cassette` in a
+throwaway `CODEX_HOME` installs and enables it, and the cached copy holds all eight skills (Codex reads the Claude-compatible manifest and
+marketplace; `tests/test_plugin.py` does this). Not tested: that Codex then offers the skills to a model, which needs a logged-in Codex session.
+
+A Codex-first variant would add OpenAI's portable manifest, a root `plugin.json` with
+`"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"`, plus `name`, `version` and `description` (its docs say portable
+packages find skills in the root `skills/` folder, so no `skills` field), and for the five commands an `agents/openai.yaml` in each skill
+folder with `policy.allow_implicit_invocation: false`, so Codex does not start them on its own. Those files were deliberately **not**
+added: the Claude finding restricts JSON files, fields and `agents` folders, and a root `plugin.json` named like Claude Code's own manifest, with a
+`$schema` field, could be read as a violation. The Claude folder stays clean; build a Codex variant from it when a Codex submission is wanted.
+
+## 6. Steps for the owner in the portal
+
+1. Merge the pull request that adds `plugins/cassette-skills`, so `main` carries it (the portal reads the tracked branch or tag).
+2. Decide whether to keep the icon as it is or use the simplified small-size variant (`design/icons/README.md`). The icon may only be taken the first time.
+3. Make sure the personal organisation's plan and role can submit
+   ([confirm you can submit](https://claude.com/docs/directory/publish.md#confirm-you-can-submit-to-the-directory)) and that its claude.ai
+   account has your GitHub account connected. The first organisation to submit a repository folder holds the listing.
+4. Open <https://claude.ai/directory/manage>, choose **Submit new**, then **Plugin bundle**. Repository `arunvenkatadri/cassette`, plugin
+   path `plugins/cassette-skills`, tracked branch `main` (or a tag; then each release changes the tag).
+5. Select **Validate**. Expect no blocking findings. If **Name is taken** appears, rename in `plugin.json`, the marketplace entry and the
+   test constants and validate again. Anything else, send me the report.
+6. Listing details from section 2; data-handling and compliance answers from section 3. The compliance step needs a contact email (not in the repository).
+7. Review and submit. Choose how the directory finds new commits (GitHub push webhook or scheduled check) and whether to auto-publish.
+8. Expect Scanning, then In review. A plugin with no scripts or launchers should not be held for the pinned-package reason that the full
+   plugin would be, but a reviewer still reads the first version. Contact: `directory@anthropic.com`, or Get help in the portal.
+9. Publish 0.1.1 to PyPI before submitting, if possible: the skills link to the project's PyPI page, and the page for 0.1.0 still says
+   "not on PyPI yet".
+10. Optional: request Verified status (section 4); run `claude plugin eval` to compare output with and without the plugin.
 
 ## Sources
 
-Read on 2026-12-27: [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist.md),
+The portal's findings as pasted by the owner on 2026-12-30, and, read on 2026-12-27:
+[pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist.md),
 [submit](https://claude.com/docs/plugins/submit.md), [publish](https://claude.com/docs/directory/publish.md),
 [submission status](https://claude.com/docs/directory/submission-status.md),
-[platform support](https://claude.com/docs/plugins/platform-support.md), and the Claude Code docs for the
-[plugin manifest](https://code.claude.com/docs/en/plugins/manifest-reference),
-[CLI](https://code.claude.com/docs/en/plugins/cli-reference) and [marketplace](https://code.claude.com/docs/en/plugins/marketplace-reference).
+[platform support](https://claude.com/docs/plugins/platform-support.md), the Claude Code
+[plugin manifest](https://code.claude.com/docs/en/plugins/manifest-reference) and
+[marketplace](https://code.claude.com/docs/en/plugins/marketplace-reference) references, and OpenAI's
+[Codex plugin build page](https://developers.openai.com/codex/plugins/build).

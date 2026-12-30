@@ -6,8 +6,17 @@
     {
       "name": "cassette",
       "source": "./plugins/cassette",
-      "description": "Validate, compare, split and export perturbation-screen data with provenance.",
-      "version": "0.1.0",
+      "description": "Full plugin: skills plus a local MCP server (validate, compare, split, export, trace). Needs uv and git; installs the Cassette package from GitHub on first start.",
+      "version": "0.1.1",
+      "category": "science",
+      "homepage": "https://github.com/arunvenkatadri/cassette",
+      "repository": "https://github.com/arunvenkatadri/cassette"
+    },
+    {
+      "name": "cassette-skills",
+      "source": "./plugins/cassette-skills",
+      "description": "Skills only, no server: the same commands and workflows, driving the cassette command-line tool that you install separately.",
+      "version": "0.1.1",
       "category": "science",
       "homepage": "https://github.com/arunvenkatadri/cassette",
       "repository": "https://github.com/arunvenkatadri/cassette"

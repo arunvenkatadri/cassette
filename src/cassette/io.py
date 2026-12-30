@@ -63,14 +63,7 @@ def read_anndata(path: str | Path, backed: bool = False) -> ad.AnnData:
     path = Path(path)
     if path.suffix.lower() == ".h5ad":
         return ad.read_h5ad(path, backed="r" if backed else None)
-    try:
-        import scanpy as sc  # imported lazily: scanpy is slow to import
-    except ImportError as exc:
-        raise ValueError(
-            f"{path.name}: reading {path.suffix or 'this format'} needs scanpy, which is not installed here "
-            "(the Claude Code plugin bundle reads .h5ad and design files only); convert the file to .h5ad "
-            "or install cassette-bio with pip"
-        ) from exc
+    import scanpy as sc  # imported lazily: scanpy is slow to import
 
     if path.suffix.lower() == ".h5":
         return sc.read_10x_h5(path)

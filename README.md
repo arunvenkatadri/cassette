@@ -18,7 +18,7 @@ It gives you:
   checksums, software versions and transformations. It can also trace a file back through that manifest.
 - **An MCP server** (stdio), so Claude Code, Codex and other agents can drive all of the above.
 
-Status: prototype (0.1.0). The API and the schema may change.
+Status: prototype (0.1.1). The API and the schema may change.
 
 Single-cell IO goes through [anndata](https://anndata.readthedocs.io) and [scanpy](https://scanpy.readthedocs.io).
 Cassette does not reimplement them. Storage sits behind a small interface (`cassette.storage.ArtifactStore`),
@@ -28,14 +28,14 @@ so Cassette can later run alongside [LaminDB](https://lamin.ai) rather than comp
 
 Requires Python 3.11+.
 
-Install from GitHub, pinned to a release tag (needs `git`; the import name and the command are both `cassette`):
+Install from [PyPI](https://pypi.org/project/cassette-bio/). The distribution is called `cassette-bio`; the import name and the command are both `cassette`:
 
 ```bash
-pip install "git+https://github.com/arunvenkatadri/cassette@v0.1.0"
+pip install cassette-bio
 # or with uv, which puts `cassette` on your PATH:
-uv tool install "git+https://github.com/arunvenkatadri/cassette@v0.1.0"
+uv tool install cassette-bio
 # or run it once without installing:
-uvx --from "git+https://github.com/arunvenkatadri/cassette@v0.1.0" cassette --help
+uvx --from cassette-bio cassette --help
 # or from a checkout, for development:
 git clone https://github.com/arunvenkatadri/cassette.git
 cd cassette
@@ -44,15 +44,15 @@ uv run cassette --help
 ```
 
 The wheel and source archive of each release are also attached to its
-[GitHub release](https://github.com/arunvenkatadri/cassette/releases).
+[GitHub release](https://github.com/arunvenkatadri/cassette/releases), and a release tag can be installed straight from GitHub with
+`pip install "git+https://github.com/arunvenkatadri/cassette@v<version>"` (needs `git`).
 
 **Platforms:** CI runs on Linux with Python 3.11 to 3.13, and it was also run on Apple-silicon macOS. On Intel (x86_64) macOS the install
 usually fails, because `llvmlite` (a dependency of scanpy via numba) publishes no wheels for it and has to be built from source. Windows
 is untested, and the Codex plugin's MCP config needs `sh`.
 
-**PyPI:** the package will be published as `cassette-bio`, but it is **not on PyPI yet**, so `pip install cassette-bio` does not work today.
-This README will say so when it does. The distribution is called `cassette-bio` because the name `cassette` on PyPI belongs to an unrelated
-package (an HTTP record/replay library) that installs a module with the same import name, so do not install both in one environment.
+**Name:** the distribution is called `cassette-bio` because the name `cassette` on PyPI belongs to an unrelated package (an HTTP
+record/replay library) that installs a module with the same import name, so do not install both in one environment.
 
 ## Design files
 
@@ -250,8 +250,8 @@ Paths are resolved relative to the server's working directory.
 
 ```bash
 claude mcp add cassette -- uv run --directory /path/to/cassette cassette mcp
-# or, straight from GitHub:
-claude mcp add cassette -- uvx --from git+https://github.com/arunvenkatadri/cassette@v0.1.0 cassette mcp
+# or, straight from PyPI:
+claude mcp add cassette -- uvx --from cassette-bio cassette mcp
 ```
 
 **Codex**: install the plugin (see [Codex plugin](#codex-plugin)), or add the server by hand to `~/.codex/config.toml`:
@@ -259,16 +259,30 @@ claude mcp add cassette -- uvx --from git+https://github.com/arunvenkatadri/cass
 ```toml
 [mcp_servers.cassette]
 command = "uvx"
-args = ["--from", "git+https://github.com/arunvenkatadri/cassette@v0.1.0", "cassette", "mcp"]
+args = ["--from", "cassette-bio", "cassette", "mcp"]
 # from a checkout: command = "uv", args = ["run", "--directory", "/path/to/cassette", "cassette", "mcp"]
 ```
 
-## Claude Code plugin
+## Claude Code plugins
 
-The repository is also a plugin marketplace for Claude Code and [Codex](#codex-plugin). The `cassette`
-plugin (in `plugins/cassette/`) bundles the MCP server, five tape-named commands and three skills.
-Both tools read the same `skills/` folder, so the instructions exist only once. The commands are skills
-that run only when you call them by name: as `/cassette:<name>` in Claude Code, `$cassette:<name>` in Codex.
+The repository is also a plugin marketplace for Claude Code and [Codex](#codex-plugin), and it offers **two** plugins with the same five
+tape-named commands and three skills. Pick one:
+
+| | `cassette-skills` | `cassette` |
+| --- | --- | --- |
+| What it is | Instructions only: no server, no code, no hooks | The same skills plus a local MCP server (six tools) |
+| How it works | Claude runs the `cassette` command line in your terminal | Claude calls the MCP tools |
+| You need | The `cassette` command installed separately (see [Install](#install)) | [uv](https://docs.astral.sh/uv/); the first start downloads the package from PyPI |
+| Commands | `/cassette-skills:record` and so on | `/cassette:record` and so on |
+| Listed in the Claude plugin directory | Submitted for listing (see [docs/directory-submission.md](docs/directory-submission.md)) | No: the directory accepts local servers only from Verified organisations |
+| Works in Codex | Yes (Codex reads the same manifest and marketplace) | Yes, with its own launcher |
+
+`cassette-skills` is the lighter and more transparent one: you can read everything it does in its Markdown files, and the commands it runs
+are ordinary `cassette` calls that Claude Code asks you to approve. `cassette` gives Claude structured tool calls to the same code instead
+(the server returns the JSON that the command line prints with `--json`). Both read the same files and write only what you ask for.
+
+The commands are skills that run only when you call them by name, as `/cassette-skills:<name>` or `/cassette:<name>` in Claude Code and
+`$cassette:<name>` in Codex. In the table, replace `cassette` with the plugin you installed:
 
 | Command | What it does |
 | --- | --- |
@@ -278,43 +292,48 @@ that run only when you call them by name: as `/cassette:<name>` in Claude Code, 
 | `/cassette:splice <input> <perturbation\|cell_line\|donor>` | Make leakage-safe train/test splits |
 | `/cassette:dub <input> <output>` | Export a dataset copy (`.h5ad`/`.parquet`) with its provenance manifest |
 
-Skills, which Claude uses on its own when relevant or which you can call as `/cassette:<name>`:
+Skills, which Claude uses on its own when relevant or which you can call by name:
 
 - `curate-screen` takes you from a raw design file to a validated design.
 - `compare-screens` decides whether screens can be pooled. It always surfaces comparability warnings
   and never pools silently when MOI, donor, cell line or protocol differ.
 - `fair-benchmark` sets up leakage-safe splits and explains the choice.
 
-**Install from a clone of this repository:**
+**Install from this repository's marketplace:**
 
 ```bash
-claude plugin marketplace add ./path/to/cassette     # the repo root, which holds .claude-plugin/marketplace.json
-claude plugin install cassette@cassette
+claude plugin marketplace add arunvenkatadri/cassette     # or a local clone: ./path/to/cassette
+claude plugin install cassette-skills@cassette            # or: claude plugin install cassette@cassette
 # or inside a session:
-#   /plugin marketplace add ./path/to/cassette
-#   /plugin install cassette@cassette
+#   /plugin install cassette-skills --marketplace arunvenkatadri/cassette
 ```
 
-To install straight from GitHub, use `claude plugin marketplace add arunvenkatadri/cassette` (or `/plugin marketplace add arunvenkatadri/cassette`
-inside a session), then `claude plugin install cassette@cassette`.
+`cassette-skills` checks that the `cassette` command exists before it does anything else, and if it does not, it sends you to the
+[PyPI page](https://pypi.org/project/cassette-bio/) instead of running anything. It does not install the command for you.
 
-The Claude Code plugin does not install the `cassette` package. It carries a copy of the core modules (everything except the
-command-line tool and the proposer) and a lockfile, and starts the server with
-`uv run --frozen --isolated --no-dev --no-build --no-config --no-python-downloads server.py` inside the plugin folder. That is the
-launch form the Claude plugin directory requires: the code that runs is in the plugin, and its dependencies are fixed by a committed
-`uv.lock`. It needs [uv](https://docs.astral.sh/uv/) (no `git`). The first start downloads about 125 MB of wheels from PyPI and
-can take a minute or more. The plugin reads `.h5ad` and design files only (no 10x `.h5`, loom or mtx: it leaves out scanpy); the
-full package reads those. What it fetches and touches is listed in the [plugin README](plugins/cassette/README.md).
-`scripts/build_plugin_bundle.py` regenerates the copy from `src/cassette/`, and a test fails when it is stale. `CASSETTE_SOURCE` applies to the
-[Codex plugin](#codex-plugin) only; to run a different version of the server under Claude Code, add it by hand with `claude mcp add`
-(see [MCP server](#mcp-server)).
+The full `cassette` plugin starts its server with `uvx --from "${CASSETTE_SOURCE:-cassette-bio==0.1.1}" cassette mcp`: uv downloads the
+package and its dependencies (scanpy, pandas and others) from PyPI on the first start, which can take a while, and later starts reuse
+uv's cache. To run a local checkout or another version, set `CASSETTE_SOURCE` before starting Claude Code (it takes anything `uvx --from` takes: a
+path, a wheel, `cassette-bio==<version>` or a git URL):
 
-**Try it without installing:** `claude --plugin-dir ./plugins/cassette`. Check it with
-`claude plugin validate .` and `claude mcp list`. The second should show `plugin:cassette:cassette ... ✔ Connected`.
+```bash
+export CASSETTE_SOURCE=/path/to/cassette
+# Build the env once. Repeat after changing the source, because uvx caches its environment.
+# A cold build can take longer than Claude Code waits for an MCP server to start.
+uvx --refresh-package cassette-bio --from "$CASSETTE_SOURCE" cassette --version
+claude
+```
+
+What each plugin runs, fetches and touches is listed in its README ([cassette](plugins/cassette/README.md),
+[cassette-skills](plugins/cassette-skills/README.md)).
+
+**Try them without installing:** `claude --plugin-dir ./plugins/cassette-skills` or `claude --plugin-dir ./plugins/cassette`. Check them with
+`claude plugin validate .` and, for the server, `claude mcp list` (it should show `plugin:cassette:cassette ... ✔ Connected`).
 
 ## Codex plugin
 
-The same `plugins/cassette/` folder is also a [Codex plugin](https://developers.openai.com/codex/plugins/build).
+The same `plugins/cassette/` folder is also a [Codex plugin](https://developers.openai.com/codex/plugins/build). `cassette-skills` installs in
+Codex too (`codex plugin add cassette-skills@cassette`; Codex reads the Claude-compatible manifest), and its skills call the `cassette` command line.
 Codex reads `.codex-plugin/plugin.json` and `.codex.mcp.json`. Claude Code reads `.claude-plugin/` and
 `.mcp.json`. Both tools share `skills/`, and both start the same `cassette mcp` server. Codex has no
 plugin slash commands ([custom prompts are deprecated in favour of skills](https://developers.openai.com/codex/custom-prompts)),
@@ -346,10 +365,10 @@ copies the plugin to `~/.codex/plugins/cache/cassette/cassette/<version>/` and a
 `[plugins."cassette@cassette"] enabled = true` to `~/.codex/config.toml`. Codex runs from that copy,
 so after you change the plugin, run `codex plugin remove cassette@cassette` and then add it again.
 
-The Codex config starts the server with `uvx --from "${CASSETTE_SOURCE:-git+https://github.com/arunvenkatadri/cassette@v0.1.0}" cassette mcp`.
+The Codex config starts the server with `uvx --from "${CASSETTE_SOURCE:-cassette-bio==0.1.1}" cassette mcp`.
 Codex does not expand variables in MCP args, so the Codex config wraps the command in `sh -c` (macOS and
 Linux). It also passes `CASSETTE_SOURCE` through with `env_vars`. To use a local checkout instead of the
-pinned release:
+pinned release (`cassette-bio==0.1.1`):
 
 ```bash
 export CASSETTE_SOURCE=/path/to/cassette

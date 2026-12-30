@@ -1,0 +1,15 @@
+{
+  "name": "cassette-skills",
+  "displayName": "Cassette skills",
+  "version": "0.1.1",
+  "description": "Skills for curating perturbation-screen data (Perturb-seq / CRISPR screens) with the Cassette command-line tool: validate design files, compare screens before pooling, make leakage-safe splits, export with a provenance manifest.",
+  "author": { "name": "Cassette contributors" },
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/arunvenkatadri/cassette",
+  "repository": "https://github.com/arunvenkatadri/cassette",
+  "keywords": ["perturb-seq", "crispr", "single-cell", "anndata", "curation", "provenance"],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills/README.md",
+  "supportUrl": "https://github.com/arunvenkatadri/cassette/issues",
+  "privacyPolicyUrl": "https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills/PRIVACY.md"
+}

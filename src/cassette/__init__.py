@@ -6,11 +6,8 @@ from ._name import DISPLAY_NAME, DISTRIBUTION, NAME, SLUG
 
 try:
     __version__ = version(DISTRIBUTION)
-except PackageNotFoundError:  # not installed: a source tree, or the copy bundled in the Claude Code plugin
-    try:
-        from ._bundled_version import VERSION as __version__  # written by scripts/build_plugin_bundle.py
-    except ImportError:
-        __version__ = "0.0.0+local"
+except PackageNotFoundError:  # pragma: no cover - running from a source tree
+    __version__ = "0.0.0+local"
 
 from .compare import ComparisonReport, compare_screens  # noqa: E402
 from .export import export  # noqa: E402

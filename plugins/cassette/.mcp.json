@@ -1,14 +1,8 @@
 {
   "mcpServers": {
     "cassette": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--directory", "${CLAUDE_PLUGIN_ROOT}",
-        "--project", "${CLAUDE_PLUGIN_ROOT}",
-        "--frozen", "--isolated", "--no-dev", "--no-build", "--no-config", "--no-python-downloads",
-        "${CLAUDE_PLUGIN_ROOT}/server.py"
-      ]
+      "command": "uvx",
+      "args": ["--from", "${CASSETTE_SOURCE:-cassette-bio==0.1.1}", "cassette", "mcp"]
     }
   }
 }

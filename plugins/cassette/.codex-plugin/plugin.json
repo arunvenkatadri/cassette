@@ -1,6 +1,6 @@
 {
   "name": "cassette",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Curate perturbation-screen data (Perturb-seq / CRISPR screens): validate design files, compare screens before pooling, make leakage-safe splits, and export with a provenance manifest.",
   "author": { "name": "Cassette contributors" },
   "license": "Apache-2.0",
@@ -15,6 +15,8 @@
     "developerName": "Cassette contributors",
     "category": "Science",
     "capabilities": ["Read", "Write"],
-    "defaultPrompt": ["Validate my screen design file with $cassette:record"]
+    "defaultPrompt": ["Validate my screen design file with $cassette:record"],
+    "composerIcon": "./.claude-plugin/icon.png",
+    "logo": "./.claude-plugin/icon.png"
   }
 }

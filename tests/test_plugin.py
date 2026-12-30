@@ -1,8 +1,10 @@
-"""The plugin in plugins/cassette, shared by Claude Code and Codex: structure, consistency with the server,
-that both MCP configs start, and that the Claude bundle keeps to the Claude plugin directory's packaging rules."""
+"""The two plugins in plugins/: ``cassette`` (skills plus a local MCP server, shared by Claude Code and Codex) and
+``cassette-skills`` (skills only, written to pass the Claude plugin directory for organisations that are not Verified).
+Structure, consistency with the server, that the MCP configs start, and that the skills reference real CLI commands."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -10,7 +12,6 @@ import shutil
 import struct
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,8 @@ from cassette.mcp_server import mcp
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / NAME
+SKILLS_NAME = f"{NAME}-skills"
+SKILLS_PLUGIN = ROOT / "plugins" / SKILLS_NAME
 # Tape-named skills that run only when asked for by name (slash commands in Claude Code, $skills in Codex).
 COMMANDS = {"record", "rewind", "compare", "splice", "dub"}
 SKILLS = {"curate-screen", "compare-screens", "fair-benchmark"}
@@ -41,39 +44,53 @@ def test_manifest_matches_package():
     assert manifest["name"] == NAME
     assert manifest["version"] == __version__
     assert manifest["license"] == "Apache-2.0"
-    # only plugin.json lives inside .claude-plugin/
-    assert {p.name for p in (PLUGIN / ".claude-plugin").iterdir()} == {"plugin.json"}
+    # only plugin.json and the icon live inside .claude-plugin/
+    assert {p.name for p in (PLUGIN / ".claude-plugin").iterdir()} == {"plugin.json", "icon.png"}
 
 
-def test_marketplace_points_at_plugin():
+def test_skills_manifest_matches_package():
+    manifest = json.loads((SKILLS_PLUGIN / ".claude-plugin" / "plugin.json").read_text())
+    assert manifest["name"] == SKILLS_NAME
+    assert manifest["version"] == __version__
+    assert manifest["license"] == "Apache-2.0"
+
+
+def test_marketplace_offers_both_plugins_and_says_how_they_differ():
     market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
-    (entry,) = market["plugins"]
-    assert entry["name"] == NAME
-    assert (ROOT / entry["source"]).resolve() == PLUGIN.resolve()
+    entries = {e["name"]: e for e in market["plugins"]}
+    assert set(entries) == {NAME, SKILLS_NAME}
+    assert (ROOT / entries[NAME]["source"]).resolve() == PLUGIN.resolve()
+    assert (ROOT / entries[SKILLS_NAME]["source"]).resolve() == SKILLS_PLUGIN.resolve()
     assert market["owner"]["name"]
+    assert "MCP server" in entries[NAME]["description"] and "no server" in entries[SKILLS_NAME]["description"]
+    assert all(e["version"] == __version__ for e in entries.values())
 
 
 def test_public_urls_agree_everywhere():
     import tomllib
 
-    claude = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
     market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
-    (entry,) = market["plugins"]
     urls = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["urls"]
-    repo = claude["repository"]
-    assert repo.startswith("https://github.com/") and not repo.endswith((".git", "/"))
-    assert claude["homepage"] == entry["homepage"] == urls["Homepage"] == repo
-    assert entry["repository"] == urls["Repository"] == repo
+    for plugin in (PLUGIN, SKILLS_PLUGIN):
+        claude = json.loads((plugin / ".claude-plugin" / "plugin.json").read_text())
+        entry = next(e for e in market["plugins"] if e["name"] == claude["name"])
+        repo = claude["repository"]
+        assert repo.startswith("https://github.com/") and not repo.endswith((".git", "/"))
+        assert claude["homepage"] == entry["homepage"] == urls["Homepage"] == repo
+        assert entry["repository"] == urls["Repository"] == repo
+        for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl"):
+            assert claude[key].startswith(repo), (plugin.name, key)
 
 
-def test_codex_default_source_is_the_pinned_release_tag():
-    """Codex launches the GitHub repo at v<version> (the package is not on PyPI yet); CASSETTE_SOURCE overrides it.
-    The Claude Code config does not use this: it runs the vendored, locked bundle (see test_claude_bundle_*)."""
+def test_default_mcp_source_is_the_pinned_pypi_release():
+    """Both configs launch the PyPI package at exactly the package version, and CASSETTE_SOURCE overrides it."""
+    claude = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"][NAME]
     codex = json.loads((PLUGIN / ".codex.mcp.json").read_text())["mcpServers"][NAME]
-    (default,) = re.findall(r"\$\{CASSETTE_SOURCE:-([^}]*)\}", " ".join(codex["args"]))
-    assert default == f"git+https://github.com/arunvenkatadri/cassette@v{__version__}"
-    claude = (PLUGIN / ".mcp.json").read_text()
-    assert "CASSETTE_SOURCE" not in claude and "uvx" not in claude and "git+" not in claude
+    pattern = r"\$\{CASSETTE_SOURCE:-([^}]*)\}"
+    (a,) = re.findall(pattern, " ".join(claude["args"]))
+    (b,) = re.findall(pattern, " ".join(codex["args"]))
+    assert a == b == f"cassette-bio=={__version__}"
+    assert "git+" not in json.dumps([claude, codex])
 
 
 def test_publish_workflow_is_manual_and_uses_trusted_publishing():
@@ -127,17 +144,11 @@ def test_compare_skill_never_pools_silently():
     assert "Never pool silently" in text
 
 
-def _claude_server_params(tmp_path: Path) -> tuple[StdioServerParameters, Path]:
-    """The exact command from .mcp.json, run from a copy of the plugin folder in a separate project folder, the way Claude
-    Code does it: ${CLAUDE_PLUGIN_ROOT} substituted, working directory elsewhere, CLAUDE_PROJECT_DIR set."""
-    root = tmp_path / "plugin"
-    shutil.copytree(PLUGIN, root, ignore=shutil.ignore_patterns(".venv", "__pycache__"))
-    project = tmp_path / "project"
-    project.mkdir()
-    cfg = json.loads((root / ".mcp.json").read_text())["mcpServers"][NAME]
-    args = [a.replace("${CLAUDE_PLUGIN_ROOT}", str(root)) for a in cfg["args"]]
-    env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "CLAUDE_PROJECT_DIR": str(project)}
-    return StdioServerParameters(command=cfg["command"], args=args, env=env, cwd=tmp_path), project
+def _claude_server_params() -> StdioServerParameters:
+    cfg = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"][NAME]
+    args = [re.sub(r"\$\{CASSETTE_SOURCE:-[^}]*\}", str(ROOT), a) for a in cfg["args"]]
+    # uvx caches its environment and does not notice source edits; force a rebuild of this checkout.
+    return StdioServerParameters(command=cfg["command"], args=["--refresh-package", "cassette-bio", *args])
 
 
 def _codex_server_params() -> StdioServerParameters:
@@ -149,30 +160,18 @@ def _codex_server_params() -> StdioServerParameters:
     return StdioServerParameters(command=cfg["command"], args=args, env=env)
 
 
-async def _exercise(params: StdioServerParameters, design_arg: str) -> None:
-    async with stdio_client(params) as (read, write):
+@pytest.mark.skipif(shutil.which("uvx") is None, reason="uvx not installed")
+@pytest.mark.parametrize("params", [_claude_server_params, _codex_server_params], ids=["claude", "codex"])
+async def test_plugin_mcp_config_starts_server(params, good_design):
+    """Run the exact command from each MCP config (with CASSETTE_SOURCE = this checkout)."""
+    async with stdio_client(params()) as (read, write):
         async with ClientSession(read, write) as session:
             init = await session.initialize()
             assert init.server_info.name == NAME
             names = {t.name for t in (await session.list_tools()).tools}
             assert {"validate_design", "compare_screens", "make_splits", "export", "trace_provenance"} <= names
-            result = await session.call_tool("validate_design", {"path": design_arg})
+            result = await session.call_tool("validate_design", {"path": str(good_design)})
             assert json.loads(result.content[0].text)["ok"] is True
-
-
-@pytest.mark.skipif(shutil.which("uv") is None, reason="uv not installed")
-async def test_claude_mcp_config_starts_bundled_server(tmp_path, good_design):
-    """Claude Code config: locked, vendored server. A relative path resolves against CLAUDE_PROJECT_DIR."""
-    params, project = _claude_server_params(tmp_path)
-    shutil.copy(good_design, project / "design.csv")
-    await _exercise(params, "design.csv")
-    assert not (tmp_path / "plugin" / ".venv").exists(), "--isolated must not leave an environment in the plugin folder"
-
-
-@pytest.mark.skipif(shutil.which("uvx") is None, reason="uvx not installed")
-async def test_codex_mcp_config_starts_server(good_design):
-    """Codex config, run as written with CASSETTE_SOURCE = this checkout."""
-    await _exercise(_codex_server_params(), str(good_design))
 
 
 @pytest.mark.skipif(shutil.which("codex") is None, reason="Codex CLI not installed")
@@ -194,7 +193,7 @@ def test_codex_installs_plugin(tmp_path):
 
 
 @pytest.mark.skipif(shutil.which("claude") is None, reason="Claude Code CLI not installed")
-@pytest.mark.parametrize("target", [ROOT, PLUGIN])
+@pytest.mark.parametrize("target", [ROOT, PLUGIN, SKILLS_PLUGIN])
 def test_claude_plugin_validate(target):
     proc = subprocess.run(["claude", "plugin", "validate", str(target)], capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -202,176 +201,257 @@ def test_claude_plugin_validate(target):
 
 
 @pytest.mark.skipif(shutil.which("claude") is None, reason="Claude Code CLI not installed")
-def test_claude_plugin_validate_directory_profile():
+def test_skills_plugin_passes_directory_profile_validation():
     """The subset of the plugin directory's checks that Claude Code can run locally (needs Claude Code >= 2.1.305)."""
-    cmd = ["claude", "plugin", "validate", str(PLUGIN), "--profile", "directory", "--strict"]
+    cmd = ["claude", "plugin", "validate", str(SKILLS_PLUGIN), "--profile", "directory", "--strict"]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     if "unknown option" in proc.stderr + proc.stdout:
         pytest.skip("this Claude Code has no --profile directory")
     assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "These checks found nothing to report" in proc.stdout
 
 
-# --- the Claude Code bundle: packaging rules of the Claude plugin directory --------------------------------------
-# (https://claude.com/docs/plugins/pre-submission-checklist). These test our own folder, not the directory's scanner.
+# --- cassette-skills: the plugin for the Claude plugin directory (organisation not Verified) -------------------------------
+# The portal's rules are paraphrased in scripts/check_directory_bundle.py and docs/directory-submission.md.
 
-KIB = 1024
-IMAGE_SUFFIXES = {".png"}
-
-
-def _bundle_files() -> list[Path]:
-    return sorted(p for p in PLUGIN.rglob("*") if p.is_file() and "__pycache__" not in p.parts and ".venv" not in p.parts)
-
-
-def test_bundle_is_in_sync_with_source():
-    proc = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "build_plugin_bundle.py"), "--check"], capture_output=True, text=True
-    )
-    assert proc.returncode == 0, proc.stdout + proc.stderr + "\nrun: python scripts/build_plugin_bundle.py"
+def _load_checker():
+    spec = importlib.util.spec_from_file_location("check_directory_bundle", ROOT / "scripts" / "check_directory_bundle.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
-def test_bundle_dependencies_are_a_subset_of_the_package_dependencies():
-    def name(requirement: str) -> str:
-        return re.match(r"[A-Za-z0-9_.-]+", requirement).group(0).lower().replace("_", "-")
-
-    bundle = tomllib.loads((PLUGIN / "pyproject.toml").read_text())["project"]["dependencies"]
-    package = {name(r) for r in tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]}
-    for dep in bundle:
-        assert name(dep) in package, f"{dep} is not a dependency of the package"
-        assert "@" not in dep, "no URL dependencies in the bundle"
+checker = _load_checker()
 
 
-def test_bundle_pyproject_follows_lockfile_rules():
-    cfg = tomllib.loads((PLUGIN / "pyproject.toml").read_text())
-    assert "build-system" not in cfg and "tool" not in cfg
-    assert "dynamic" not in cfg["project"]
-    assert "requires-python" in cfg["project"]
-    text = (PLUGIN / "pyproject.toml").read_text()
-    assert "file:" not in text and "git+" not in text and "path =" not in text
-    server = (PLUGIN / "server.py").read_text()
-    assert "# /// script" not in server
+def test_skills_plugin_has_no_findings_under_the_directory_rules():
+    assert [str(f) for f in checker.check(SKILLS_PLUGIN)] == []
 
 
-def test_bundle_lockfile_uses_only_pypi_wheels():
-    lock = tomllib.loads((PLUGIN / "uv.lock").read_text())
-    assert lock["version"] >= 1
-    for pkg in lock["package"]:
-        if pkg["source"].get("virtual") == "." or pkg["source"].get("editable") == ".":
-            continue  # the bundle project itself
-        assert pkg["source"].get("registry") == "https://pypi.org/simple", pkg["name"]
-        assert pkg.get("wheels"), f"{pkg['name']} has no wheel in uv.lock"
-        for wheel in pkg["wheels"]:
-            assert wheel["url"].startswith("https://files.pythonhosted.org/"), wheel["url"]
-            assert wheel["hash"].startswith("sha256:")
-
-
-def test_bundle_mcp_config_is_the_canonical_locked_launch():
-    cfg = json.loads((PLUGIN / ".mcp.json").read_text())
-    assert set(cfg) == {"mcpServers"} and set(cfg["mcpServers"]) == {NAME}
-    server = cfg["mcpServers"][NAME]
-    assert set(server) == {"command", "args"}, "no env: nothing may set PATH, UV_*, PYTHON* or similar"
-    root = "${CLAUDE_PLUGIN_ROOT}"
-    assert server["command"] == "uv"
-    assert server["args"] == [
-        "run", "--directory", root, "--project", root,
-        "--frozen", "--isolated", "--no-dev", "--no-build", "--no-config", "--no-python-downloads",
-        f"{root}/server.py",
-    ]  # fmt: skip
-
-
-def test_bundle_has_no_stray_environment_or_build_files():
-    forbidden = {
-        ".python-version", ".venv", "requirements.txt", "setup.py", "setup.cfg", "Dockerfile", "uv.toml",
-        ".npmrc", ".yarnrc", ".yarnrc.yml", ".bunfig.toml", "bunfig.toml", ".DS_Store", ".gitmodules", ".gitattributes",
+def test_skills_plugin_is_exactly_the_allowed_files():
+    files = {str(p.relative_to(SKILLS_PLUGIN)) for p in SKILLS_PLUGIN.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+    expected = {
+        ".claude-plugin/plugin.json", ".claude-plugin/icon.png", "README.md", "PRIVACY.md", "LICENSE", "NOTICE",
+        *(f"skills/{s}/SKILL.md" for s in COMMANDS | SKILLS),
     }  # fmt: skip
-    for path in PLUGIN.rglob("*"):
-        if "__pycache__" in path.parts:
-            continue  # Python writes these when the server runs from a checkout; git-ignored, never committed
-        assert path.name not in forbidden, path
-        assert not path.is_symlink(), path
+    assert files == expected
+    assert (SKILLS_PLUGIN / "LICENSE").read_text() == (ROOT / "LICENSE").read_text()
+    manifest = json.loads((SKILLS_PLUGIN / ".claude-plugin" / "plugin.json").read_text())
+    assert manifest["icon"] == "./.claude-plugin/icon.png"
 
 
-def test_bundle_size_and_file_types():
-    files = _bundle_files()
-    assert len(files) <= 512, f"{len(files)} files; the directory holds a plugin with more than 512 for review"
-    for path in files:
-        size = path.stat().st_size
-        if path.suffix in IMAGE_SUFFIXES:
-            assert size < 2 * KIB * KIB, path  # listing icon: under 2 MB
-        else:
-            assert size < 256 * KIB, f"{path.relative_to(PLUGIN)} is {size} bytes; 256 KiB is the limit for one file"
-            path.read_text()  # text only: must decode as UTF-8
-    assert {p.suffix for p in files if p.suffix in IMAGE_SUFFIXES} <= IMAGE_SUFFIXES
+@pytest.mark.parametrize(
+    "mutate, rule",
+    [
+        (lambda d: (d / ".mcp.json").write_text('{"mcpServers": {"x": {"command": "node", "args": ["a.js"]}}}'), "B1"),
+        (lambda d: (d / "run.sh").write_text("#!/bin/sh\necho hi\n"), "B2.2"),
+        (lambda d: (d / "tool.py").write_text("print('hi')\n"), "B2.1"),
+        (lambda d: (d / "requirements.txt").write_text("pandas\n"), "B2.5"),
+        (lambda d: (d / "uv.lock").write_text("version = 1\n"), "B2.5"),
+        (lambda d: (d / "pyproject.toml").write_text("[project]\n"), "B2.5"),
+        (lambda d: (d / "Makefile").write_text("all:\n"), "B2.6"),
+        (lambda d: (d / "AGENTS.md").write_text("# Agents\n"), "B2.7"),
+        (lambda d: (d / "claude.local.md").write_text("# x\n"), "B2.7"),
+        (lambda d: (d / "blob.bin").write_bytes(b"\x00\x01\x02\xff"), "B2.1"),
+        (lambda d: (d / "node_modules").mkdir(), "B2.12"),
+        (lambda d: (d / "hooks").mkdir(), "B2.12"),
+        (lambda d: (d / "output-styles").mkdir(), "B2.12"),
+        (lambda d: (d / ".claude-plugin" / "extra.json").write_text("{}"), "B2.12"),
+        (lambda d: (d / "nul:name.md").write_text("x"), "B2.13"),
+        (lambda d: (d / "aux.md").write_text("x"), "B2.13"),
+        (lambda d: (d / "evil.png").write_bytes((d / ".claude-plugin" / "icon.png").read_bytes() + b"PK\x03\x04zip"), "B2.14"),
+        (lambda d: (d / "fake.png").write_text("not an image"), "B2.1"),
+        (lambda d: (d / "big.md").write_text("word " * 120_000), "B2.15"),
+        (lambda d: (d / "notes.md").write_text("Run it like this:\n\npip install cassette-bio\n"), "refused"),
+        (lambda d: (d / "notes.md").write_text("Use uvx to start it.\n"), "refused"),
+        (lambda d: (d / "notes.md").write_text("Do this\n\n    cassette validate x.csv\n"), "B2.4"),
+        (lambda d: (d / "notes.md").write_text("Do this\n\ncassette validate x.csv\n"), "B2.4"),
+        (lambda d: (d / "notes.md").write_text("Do this\n\n`cassette validate x.csv`\n"), "B2.4"),
+        (lambda d: (d / "notes.md").write_text("Write to me at a@b.c\n"), "B2.17"),
+        (lambda d: (d / "notes.md").write_text("Set index-url to a mirror.\n"), "B2.16"),
+        (lambda d: ((d / "helper.yaml").write_text("a: 1\n"), (d / "notes.md").write_text("Then run python helper.yaml now.\n")), "B2.3"),
+        (lambda d: (d / "skills" / "record" / "SKILL.md").write_text("---\nname: record\nallowed-tools: Bash\n---\nx\n"), "B2.11"),
+        (lambda d: (d / "skills" / "record" / "SKILL.md").write_text("---\nname: record\n---\n!`ls`\n"), "B2.11"),
+        (lambda d: (d / "x.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'), "B2.1"),
+    ],
+)  # fmt: skip
+def test_checker_catches_each_kind_of_violation(tmp_path, mutate, rule):
+    copy = tmp_path / "bundle"
+    shutil.copytree(SKILLS_PLUGIN, copy)
+    mutate(copy)
+    findings = [str(f) for f in checker.check(copy)]
+    assert any(re.match(rule, f) for f in findings), findings
 
 
-def test_bundle_lockfile_has_headroom():
-    """uv.lock is the file closest to the 256 KiB limit; adding a dependency can push it over."""
-    size = (PLUGIN / "uv.lock").stat().st_size
-    assert size < 256 * KIB - 4 * KIB, f"uv.lock is {size} bytes; limit is {256 * KIB}; drop a dependency before adding one"
+def test_checker_catches_bad_plugin_json_fields(tmp_path):
+    copy = tmp_path / "bundle"
+    shutil.copytree(SKILLS_PLUGIN, copy)
+    path = copy / ".claude-plugin" / "plugin.json"
+    manifest = json.loads(path.read_text())
+    for field, value in [("mcpServers", {"a": {"command": "x"}}), ("hooks", {}), ("network", {"hosts": ["a.b"]}), ("env", {"A": "b"})]:
+        path.write_text(json.dumps({**manifest, field: value}))
+        assert any(f.startswith(("B3", "B1")) for f in checker.check(copy)), field
+    path.write_text(json.dumps({**manifest, "tags": ["x" * 1200]}))
+    assert any("limit" in f for f in checker.check(copy))
+    path.write_text(path.read_text().replace('"name"', '"name": "dup", "name"', 1))
+    assert any("more than once" in f for f in checker.check(copy))
 
 
-def test_bundle_icon_is_a_square_png_within_limits():
-    manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
-    icon = (PLUGIN / manifest["icon"]).resolve()
-    assert icon.is_relative_to(PLUGIN.resolve()) and icon.suffix == ".png"
-    data = icon.read_bytes()
-    assert data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR"
+def _fenced_commands(text: str) -> list[str]:
+    commands, fence = [], False
+    for line in text.split("\n"):
+        if re.match(r"\s*```", line):
+            fence = not fence
+        elif fence and line.strip().startswith("cassette"):
+            commands.append(line.strip())
+    return commands
+
+
+def _option_strings(parser) -> dict[str, set[str]]:
+    import argparse
+
+    sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    out = {name: {o for a in sp._actions for o in a.option_strings} for name, sp in sub.choices.items()}
+    out[""] = {o for a in parser._actions for o in a.option_strings}
+    return out
+
+
+def test_skills_name_only_cli_commands_and_options_that_exist():
+    from cassette.cli import build_parser
+
+    options = _option_strings(build_parser())
+    all_options = set().union(*options.values())
+    seen = set()
+    for skill in COMMANDS | SKILLS:
+        text = (SKILLS_PLUGIN / "skills" / skill / "SKILL.md").read_text()
+        for command in _fenced_commands(text):
+            flat = re.sub(r"<[^>]*>", "X", command).replace("[", " ").replace("]", " ")
+            tokens = flat.split()[1:]
+            sub = "" if tokens and tokens[0].startswith("-") else tokens[0]
+            assert sub in options, (skill, command)
+            seen.add(sub)
+            for token in tokens:
+                if token.startswith("-"):
+                    assert token in options[sub], (skill, command, token)
+        for flag in re.findall(r"`(--?[a-z][a-z-]*)`", text):
+            assert flag in all_options, (skill, flag)
+    assert {"", "validate", "compare", "split", "export", "trace", "schema", "upgrade"} <= seen
+
+
+def test_every_skill_checks_that_the_cli_is_installed_and_points_to_the_pypi_page():
+    for skill in COMMANDS | SKILLS:
+        text = (SKILLS_PLUGIN / "skills" / skill / "SKILL.md").read_text()
+        assert "cassette --version" in _fenced_commands(text), skill
+        assert "https://pypi.org/project/cassette-bio/" in text, skill
+        flat = " ".join(text.split())
+        assert "not found" in flat and "Do not try to install it yourself" in flat, skill
+        # the check comes before any other command in the file
+        assert text.index("cassette --version") < min(text.index(f"cassette {c}") for c in ("validate", "compare", "split", "export", "trace", "schema") if f"cassette {c}" in text)
+
+
+def test_skills_name_the_json_keys_the_cli_really_prints(tmp_path, good_design, rpe1_design, broken_design):
+    """Every key a skill tells Claude to read exists in the CLI's JSON output, so the skills and the CLI cannot drift apart."""
+    from cassette import cli
+
+    def run(*args) -> dict:
+        proc = subprocess.run([sys.executable, "-m", "cassette.cli", *args], capture_output=True, text=True, cwd=tmp_path)
+        return json.loads(proc.stdout)
+
+    def keys_named(skill: str, keys: set[str]) -> None:
+        text = (SKILLS_PLUGIN / "skills" / skill / "SKILL.md").read_text()
+        for key in keys:
+            assert f"`{key}`" in text, (skill, key)
+
+    v = run("validate", "--json", str(broken_design))
+    keys = {"ok", "n_rows", "n_errors", "n_warnings", "issues", "missing_model_metadata", "field_provenance", "schema_version", "upgraded_to"}
+    assert keys <= set(v)
+    keys_named("record", keys)
+    assert {"level", "line", "column", "message"} <= set(v["issues"][0])
+
+    c = run("compare", "--json", str(good_design), str(rpe1_design))
+    keys = {"differ", "not_recorded", "shared", "variables", "guessed", "guide_qc", "perturbation_overlap"}
+    assert keys <= set(c)
+    keys_named("compare", keys)
+    keys_named("compare-screens", keys)
+    assert {"shared_targets", "union_targets", "jaccard"} <= set(c["perturbation_overlap"])
+    assert {"values", "provenance", "note"} <= set(c["variables"][0])
+
+    out = tmp_path / "out.csv"
+    s = run("split", str(good_design), "--by", "perturbation", "-o", str(out), "--json")
+    keys = {"groups", "n_groups", "n_rows", "seed", "warnings"}
+    assert keys <= set(s)
+    keys_named("splice", keys)
+    assert out.read_text().splitlines()[0] == "id,split"
+
+    e = run("export", str(good_design), str(tmp_path / "x.parquet"), "--split-by", "perturbation", "--json")
+    manifest = json.loads((tmp_path / "x.parquet.provenance.json").read_text())
+    assert manifest["outputs"][0]["sha256"] and manifest["field_provenance"] and e["manifest_path"].endswith(".provenance.json")
+    keys_named("dub", {"outputs", "transformations", "field_provenance", "leakage_check"})
+    assert any(t.get("leakage_check") == "passed" for t in manifest["transformations"])
+
+    t = run("trace", "--json", str(tmp_path / "x.parquet"))
+    keys = {"output_status", "transformations", "created_at", "versions", "guessed_fields", "field_provenance", "inputs", "schema_version"}
+    assert keys <= set(t)
+    keys_named("rewind", keys | {"upstream", "sha256", "status", "leakage_check"})
+    assert {"sha256", "status", "upstream"} <= set(t["inputs"][0])
+    assert cli  # imported so a broken CLI fails this test at import time
+
+
+@pytest.mark.skipif(shutil.which("claude") is None, reason="Claude Code CLI not installed")
+def test_skills_plugin_installs_from_the_marketplace_into_a_throwaway_config(tmp_path):
+    env = {**os.environ, "CLAUDE_CONFIG_DIR": str(tmp_path)}
+
+    def claude(*args):
+        proc = subprocess.run(["claude", *args], capture_output=True, text=True, timeout=180, env=env, cwd=ROOT)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        return proc.stdout
+
+    claude("plugin", "marketplace", "add", str(ROOT))
+    claude("plugin", "install", f"{SKILLS_NAME}@{NAME}")
+    listing = claude("plugin", "list")
+    assert f"{SKILLS_NAME}@{NAME}" in listing and "enabled" in listing
+
+
+@pytest.mark.skipif(shutil.which("codex") is None, reason="Codex CLI not installed")
+def test_codex_installs_the_skills_plugin_too(tmp_path):
+    """Codex reads the Claude-compatible manifest and marketplace, so the skills-only plugin installs there unchanged."""
+    env = {**os.environ, "CODEX_HOME": str(tmp_path)}
+
+    def codex(*args):
+        proc = subprocess.run(["codex", *args], capture_output=True, text=True, timeout=120, env=env, cwd=ROOT)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        return proc.stdout
+
+    codex("plugin", "marketplace", "add", str(ROOT))
+    codex("plugin", "add", f"{SKILLS_NAME}@{NAME}")
+    installed = next((tmp_path / "plugins" / "cache" / NAME / SKILLS_NAME).iterdir())
+    assert {p.name for p in (installed / "skills").iterdir()} == COMMANDS | SKILLS
+    assert not (installed / ".mcp.json").exists() and not (installed / ".codex.mcp.json").exists()
+
+
+@pytest.mark.parametrize("plugin", [PLUGIN, SKILLS_PLUGIN], ids=["cassette", "cassette-skills"])
+def test_icon_is_a_clean_square_png_that_both_manifests_point_at(plugin):
+    """The directory takes a square PNG of 512 to 2048 px under 2 MB, without metadata or anything that looks like an archive."""
+    manifest = json.loads((plugin / ".claude-plugin" / "plugin.json").read_text())
+    assert manifest["icon"] == "./.claude-plugin/icon.png"
+    data = (plugin / ".claude-plugin" / "icon.png").read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR" and data.endswith(b"IEND\xaeB`\x82")
     width, height = struct.unpack(">II", data[16:24])
-    assert width == height and 512 <= width <= 2048
-    assert len(data) < 2 * KIB * KIB
+    assert width == height and 512 <= width <= 2048 and len(data) < 2 * 1024 * 1024
+    chunks, i = [], 8
+    while i < len(data):
+        (n,) = struct.unpack(">I", data[i : i + 4])
+        chunks.append(data[i + 4 : i + 8])
+        i += 12 + n
+    assert not {b"tEXt", b"iTXt", b"zTXt", b"eXIf"} & set(chunks)
+    assert b"PK\x03\x04" not in data and b"PK\x05\x06" not in data
 
 
-def test_bundle_has_license_and_readme_for_the_directory():
-    assert "Apache License" in (PLUGIN / "LICENSE").read_text()
-    assert (PLUGIN / "LICENSE").read_text() == (ROOT / "LICENSE").read_text()
-    readme = (PLUGIN / "README.md").read_text()
-    prose = re.sub(r"```.*?```", "", readme, flags=re.S)
-    assert len(prose.split()) >= 40
-    # The README must disclose what the plugin runs, fetches and touches.
-    for needle in ("pypi.org", "files.pythonhosted.org", "no sandbox", "uv.lock"):
-        assert needle in readme, needle
-    manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
-    assert set(manifest["network"]["hosts"]) == {"pypi.org", "files.pythonhosted.org"}
-    for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl"):
-        assert manifest[key].startswith("https://github.com/arunvenkatadri/cassette")
-
-
-def test_bundle_code_makes_no_network_calls():
-    """Cassette's own code (the vendored copy) uses no HTTP or socket client; only uv fetches packages."""
-    banned = re.compile(r"\b(urllib|requests|httpx|aiohttp|http\.client|socket|urlopen|ftplib|smtplib)\b")
-    for path in [PLUGIN / "server.py", *(PLUGIN / "cassette").glob("*.py")]:
-        assert not banned.search(path.read_text()), path
-
-
-def test_bundle_has_no_cli_or_dataset_scripts():
-    names = {p.name for p in (PLUGIN / "cassette").iterdir() if p.suffix == ".py"}
-    assert "cli.py" not in names and "propose" not in {p.name for p in (PLUGIN / "cassette").iterdir()}
-
-
-def test_missing_scanpy_gives_an_actionable_error(tmp_path, monkeypatch):
-    """The bundle omits scanpy; reading 10x/loom/mtx must then say what to do, not fail with a bare ImportError."""
-    from cassette.io import read_anndata
-
-    monkeypatch.setitem(sys.modules, "scanpy", None)  # makes `import scanpy` raise ImportError
-    with pytest.raises(ValueError, match=r"needs scanpy.*convert the file to \.h5ad"):
-        read_anndata(tmp_path / "sample.h5")
-
-
-def test_export_records_the_package_version_when_not_installed(monkeypatch):
-    """In the bundle cassette-bio is not an installed distribution; the manifest must still carry its version."""
-    from importlib import metadata
-
-    import importlib
-
-    from cassette._name import DISTRIBUTION
-
-    export_module = importlib.import_module("cassette.export")  # `cassette.export` the name is the function
-
-    real = metadata.version
-
-    def fake(name):
-        if name == DISTRIBUTION:
-            raise metadata.PackageNotFoundError(name)
-        return real(name)
-
-    monkeypatch.setattr(export_module, "version", fake)
-    assert export_module.software_versions()[DISTRIBUTION] == __version__
+def test_both_plugins_ship_the_same_icon_and_codex_points_at_it():
+    a = (PLUGIN / ".claude-plugin" / "icon.png").read_bytes()
+    assert a == (SKILLS_PLUGIN / ".claude-plugin" / "icon.png").read_bytes()
+    codex = json.loads((PLUGIN / ".codex-plugin" / "plugin.json").read_text())["interface"]
+    assert (PLUGIN / codex["composerIcon"]).read_bytes() == a and (PLUGIN / codex["logo"]).read_bytes() == a
+    master = ROOT / "design" / "icons" / "owner" / "cassette-icon-1024.png"
+    assert master.read_bytes() == a, "design/icons/owner/cassette-icon-1024.png is the master of the shipped icon"

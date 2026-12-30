@@ -4,7 +4,7 @@ Instructions for coding agents (Codex, Claude Code and others) working in this r
 
 ## Project
 
-Cassette (distribution `cassette-bio`, not yet on PyPI; imported as `cassette`) curates perturbation-screen data: it validates
+Cassette (distribution `cassette-bio` on PyPI; imported as `cassette`) curates perturbation-screen data: it validates
 design files, compares screens, makes leakage-safe splits and exports files with provenance. The code is
 in `src/cassette/`. The project name is defined only in `src/cassette/_name.py`.
 
@@ -28,9 +28,21 @@ Run `uv run pytest` before you commit. `tests/test_plugin.py` also starts both p
 (the Claude one with `uv run`, the Codex one with `uvx`). When the `claude` and `codex` CLIs are installed, it checks them as well, using a temporary
 `CODEX_HOME`.
 
-## Agent plugin (`plugins/cassette/`)
+## Agent plugins (`plugins/`)
 
-Claude Code and Codex share one plugin directory. Do not fork it.
+There are two plugins, both listed in the marketplace at `.claude-plugin/marketplace.json` (Codex reads this file too):
+
+- `plugins/cassette/` is the **full plugin** with the local MCP server, shared by Claude Code and Codex. Do not fork it.
+- `plugins/cassette-skills/` is the **skills-only plugin**, written for the Claude plugin directory. The directory accepts local MCP
+  servers, scripts and package files only from Verified organisations, so this folder may contain nothing but Markdown skills,
+  `.claude-plugin/plugin.json` (allowed fields only), the icon at `.claude-plugin/icon.png`, README, PRIVACY, LICENSE and NOTICE.
+  No `.mcp.json`, no code, no lock or package files, no `AGENTS.md` or `CLAUDE.md`, no `@` and no `!` shell lines in any text. Its
+  skills drive the `cassette` command line and each begins by checking `cassette --version` and, if it is missing, linking to
+  https://pypi.org/project/cassette-bio/ rather than shipping install commands. `python scripts/check_directory_bundle.py plugins/cassette-skills` checks
+  these rules (the tests run it); the rules and their source are in [docs/directory-submission.md](docs/directory-submission.md).
+  If you add or rename a CLI option that a skill names, `test_skills_name_only_cli_commands_and_options_that_exist` will tell you.
+
+Rules for the full plugin:
 
 - `skills/*/SKILL.md` is the single source for both tools' skills, including the five tape-named
   commands (`record`, `rewind`, `compare`, `splice`, `dub`). These must work in both tools, so:
@@ -41,22 +53,16 @@ Claude Code and Codex share one plugin directory. Do not fork it.
     and `agents/openai.yaml` with `policy.allow_implicit_invocation: false` (Codex).
 - The manifests are `.claude-plugin/plugin.json` (Claude Code) and `.codex-plugin/plugin.json` (Codex).
   Keep `name`, `version`, `description`, `license`, `keywords`, `homepage` and `repository` identical in both; a test enforces this, and also
-  that the marketplace entry and `[project.urls]` in `pyproject.toml` give the same URLs.
-- There are two MCP configs, and they launch the server differently on purpose:
-  - `.mcp.json` (Claude Code) runs the **vendored, locked bundle**: `uv run --frozen ... ${CLAUDE_PLUGIN_ROOT}/server.py`, in the exact
-    form and option order the Claude plugin directory requires (its pre-submission checklist blocks `uvx` and unpinned launchers).
-    `plugins/cassette/cassette/` is a generated copy of the core modules of `src/cassette/` (no `cli.py`, no `propose/`), made by
-    `python scripts/build_plugin_bundle.py`; never edit it by hand. A test (`--check`) fails when it is stale. Run the script after changing
-    any bundled module, and again when you bump the version. `plugins/cassette/pyproject.toml` lists its dependencies (a subset of the
-    package's; scanpy is left out so `uv.lock` stays under the directory's 256 KiB-per-file limit). After changing it, run `uv lock` in
-    `plugins/cassette/` and commit `uv.lock`. Do not add `[build-system]`, `[tool]`, `dynamic`, URL or path dependencies, `.python-version`,
-    `uv.toml`, an `env` block in `.mcp.json`, or a file over 256 KiB (images aside); tests check these. `${CLAUDE_PLUGIN_ROOT}` is the only variable
-    that may appear in the command, so this config has no `CASSETTE_SOURCE` override.
-  - `.codex.mcp.json` (Codex) uses `sh -c`, because Codex does not expand variables in args. It runs
-    `uvx --from "${CASSETTE_SOURCE:-git+https://github.com/arunvenkatadri/cassette@v<version>}" cassette mcp` and passes
-    `CASSETTE_SOURCE` through `env_vars`. Its default is the GitHub repository pinned to the release tag, because the package is not on
-    PyPI yet; a test checks that the tag is `v` + the package version. Once `cassette-bio` is on PyPI, switch it to `cassette-bio==<version>`.
-- The marketplace is `.claude-plugin/marketplace.json` at the repo root. Codex reads this file too.
+  that the marketplace entries and `[project.urls]` in `pyproject.toml` give the same URLs, and that every plugin version equals the package version.
+- There are two MCP configs. Both launch the same `cassette mcp` server from PyPI, pinned to the package version, with `CASSETTE_SOURCE` as an override:
+  - `.mcp.json` (Claude Code) expands `${CASSETTE_SOURCE:-cassette-bio==<version>}` itself.
+  - `.codex.mcp.json` (Codex) uses `sh -c`, because Codex does not expand variables in args. It also
+    passes `CASSETTE_SOURCE` through `env_vars`.
+  - A test checks that both defaults are `cassette-bio==` + the package version. When you bump the version, bump both configs, the README
+    lines that show the pin, and the version in all three manifests and both marketplace entries.
+  - This launch (`uvx`, unlocked dependencies) cannot be listed in the Claude plugin directory. A launch that could be (vendored code
+    plus a committed `uv.lock`, run with `uv run --frozen`) is in git history at commit b9a34b7; the directory still accepts it only from a
+    Verified organisation.
 - If you add an MCP tool, list it in the README table. Skills may refer only to tools that exist;
   `test_referenced_tools_exist` enforces this.
 

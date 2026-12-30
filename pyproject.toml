@@ -1,6 +1,6 @@
 [project]
 name = "cassette-bio"
-version = "0.1.0"
+version = "0.1.1"
 description = "Perturbation-screen (Perturb-seq / CRISPR screen) data curation: design schema, validation, comparability notes, leakage-safe splits, provenance-tracked export and an MCP server."
 readme = "README.md"
 license = "Apache-2.0"
