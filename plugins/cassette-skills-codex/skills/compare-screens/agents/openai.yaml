@@ -1,0 +1,3 @@
+interface:
+  display_name: "Compare screens"
+  short_description: "Decide whether screens can be pooled"

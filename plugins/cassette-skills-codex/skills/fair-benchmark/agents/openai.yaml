@@ -1,0 +1,3 @@
+interface:
+  display_name: "Fair benchmark"
+  short_description: "Leakage-safe splits for model evaluation"

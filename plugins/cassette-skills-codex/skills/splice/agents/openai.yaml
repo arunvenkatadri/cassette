@@ -1,0 +1,6 @@
+interface:
+  display_name: "Splice"
+  short_description: "Make leakage-safe train/val/test splits"
+policy:
+  # Runs only when asked for by name, like a command.
+  allow_implicit_invocation: false

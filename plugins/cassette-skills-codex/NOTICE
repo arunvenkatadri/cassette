@@ -1,0 +1,7 @@
+Cassette
+Copyright 2026 The Cassette contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The repository contains no third-party source code and no copy of any third-party dataset. The benchmark scripts download public
+datasets and knowledge sources at run time; their licences and the attribution they ask for are listed in docs/data-sources.md.

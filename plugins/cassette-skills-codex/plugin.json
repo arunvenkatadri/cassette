@@ -1,0 +1,37 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cassette-skills-codex",
+  "version": "0.1.1",
+  "description": "Skills for curating perturbation-screen data (Perturb-seq / CRISPR screens) with the Cassette command-line tool: validate design files, compare screens before pooling, make leakage-safe splits, export with a provenance manifest.",
+  "author": { "name": "Cassette contributors" },
+  "homepage": "https://github.com/arunvenkatadri/cassette",
+  "repository": "https://github.com/arunvenkatadri/cassette",
+  "license": "Apache-2.0",
+  "keywords": ["perturb-seq", "crispr", "single-cell", "anndata", "curation", "provenance"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "Cassette Screen Curation",
+        "shortDescription": "Curate Perturb-seq screen data",
+        "longDescription": "Cassette skills help you check and prepare Perturb-seq and CRISPR screen data with the Cassette command-line tool. They validate screen design files line by line, explain what differs between screens (MOI, donor, cell line, protocol) before you pool them, make train, validation and test splits that hold out whole perturbations, cell lines or donors, and export a copy of a dataset with a provenance manifest: inputs, checksums, software versions, every transformation, and where each metadata value came from (read, inferred, curated, guessed or missing).\n\nThere are five skills you call by name ($record, $rewind, $compare, $splice, $dub) and three that Codex uses when they fit (curate-screen, compare-screens, fair-benchmark). The plugin is only instructions: it has no server, no code and no hooks. The skills work by running the cassette command in your terminal, so the command-line tool must be installed on your computer separately (the package is cassette-bio on PyPI, which needs Python 3.11 or newer). If it is missing, a skill stops and says so. Because the skills read and write files on your computer, they work in Codex on your own machine, not in a web chat.\n\nIt checks metadata and makes splits. It does not analyse expression data, call hits, correct batch effects, or tell you whether a screen is good. \"Leakage-safe\" means whole groups are assigned to exactly one split; it does not know about shared batches, or paralogs and genes in the same complex that fall on opposite sides of a split.",
+        "developerName": "Cassette contributors",
+        "category": "Data & Analytics",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://github.com/arunvenkatadri/cassette",
+        "supportURL": "https://github.com/arunvenkatadri/cassette/issues",
+        "privacyPolicyURL": "https://github.com/arunvenkatadri/cassette/blob/main/plugins/cassette-skills-codex/PRIVACY.md",
+        "defaultPrompt": [
+          "Validate my screen design file with Cassette.",
+          "Can I pool these two Perturb-seq screens?",
+          "Split my screen so whole perturbations are held out."
+        ],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "publication": {
+        "release_notes": "Initial Codex edition: five commands and three skills that drive the cassette command-line tool."
+      }
+    }
+  }
+}

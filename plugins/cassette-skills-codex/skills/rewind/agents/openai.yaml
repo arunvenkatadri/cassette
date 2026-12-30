@@ -1,0 +1,6 @@
+interface:
+  display_name: "Rewind"
+  short_description: "Trace an exported dataset back to its inputs"
+policy:
+  # Runs only when asked for by name, like a command.
+  allow_implicit_invocation: false

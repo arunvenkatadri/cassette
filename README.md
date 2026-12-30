@@ -351,6 +351,10 @@ you name it:
 Codex picks `$cassette:curate-screen`, `$cassette:compare-screens` and `$cassette:fair-benchmark` on its
 own when they are relevant, and you can also call them by name. Type `/skills` in Codex to see them all.
 
+**Codex plugin directory.** `plugins/cassette-skills-codex/` is a third, Codex-only edition of the same skills, prepared for OpenAI's plugin
+directory (no server, no scripts; it drives the `cassette` command line). It is not listed yet and is not in this repository's marketplace;
+see [docs/directory-submission.md](docs/directory-submission.md), Part 2.
+
 **Install from a clone of this repository.** Codex reads the marketplace in `.claude-plugin/marketplace.json`:
 
 ```bash

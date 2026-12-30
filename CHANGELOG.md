@@ -4,6 +4,19 @@ All notable changes to Cassette are recorded here. The format follows [Keep a Ch
 Versions before 1.0 may change the API and the design schema; schema changes come with an upgrade step (see "Design schema" in
 [AGENTS.md](AGENTS.md)).
 
+## Unreleased
+
+- New plugin folder `plugins/cassette-skills-codex/`: a skills-only Codex edition of Cassette for OpenAI's plugin directory (shared by ChatGPT and
+  Codex). It uses OpenAI's portable manifest (`plugin.json` with `extensions.com.openai`), the eight skills of `cassette-skills` with Codex front
+  matter and `agents/openai.yaml` (the five commands run only when called by name), the owner's icon, a README and a privacy note. It holds no MCP
+  server, no scripts and no package files, and it declares `requires_local_executor` because every skill runs the `cassette` program. Nothing has been
+  submitted; the folder is not in the repository's marketplace (a `.agents/plugins/marketplace.json` would hide the other two plugins from Codex).
+- `scripts/check_codex_bundle.py` checks that folder against OpenAI's published submission rules (manifest, listing limits, skills, `agents/openai.yaml`,
+  images, archive paths) and the project's own no-server, no-script, no-package-file rules, and with `--zip` writes the ZIP the portal takes. A new `bundles` CI job runs it, and the
+  Claude checker, on every push. `tests/test_codex_plugin.py` covers it and installs the edition into a throwaway Codex home.
+- `docs/directory-submission.md` is now in two parts. Part 2 gives what OpenAI's documentation says (read 2026-12-30), including the open question
+  about a skills-only plugin that needs local execution, the listing text, answers to the form's questions and the steps for the owner.
+
 ## 0.1.1 (2026-12-30)
 
 - `cassette-bio` is on PyPI (0.1.0 was uploaded from the `v0.1.0` tag). The README, the MCP examples and the full plugin now install from PyPI

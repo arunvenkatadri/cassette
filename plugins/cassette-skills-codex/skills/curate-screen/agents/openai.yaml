@@ -1,0 +1,3 @@
+interface:
+  display_name: "Curate screen"
+  short_description: "Take a raw design file to a validated one"

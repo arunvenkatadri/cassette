@@ -30,7 +30,7 @@ Run `uv run pytest` before you commit. `tests/test_plugin.py` also starts both p
 
 ## Agent plugins (`plugins/`)
 
-There are two plugins, both listed in the marketplace at `.claude-plugin/marketplace.json` (Codex reads this file too):
+There are two plugins listed in the marketplace at `.claude-plugin/marketplace.json` (Codex reads this file too):
 
 - `plugins/cassette/` is the **full plugin** with the local MCP server, shared by Claude Code and Codex. Do not fork it.
 - `plugins/cassette-skills/` is the **skills-only plugin**, written for the Claude plugin directory. The directory accepts local MCP
@@ -41,6 +41,16 @@ There are two plugins, both listed in the marketplace at `.claude-plugin/marketp
   https://pypi.org/project/cassette-bio/ rather than shipping install commands. `python scripts/check_directory_bundle.py plugins/cassette-skills` checks
   these rules (the tests run it); the rules and their source are in [docs/directory-submission.md](docs/directory-submission.md).
   If you add or rename a CLI option that a skill names, `test_skills_name_only_cli_commands_and_options_that_exist` will tell you.
+
+There is also a third folder, **not** in that marketplace:
+
+- `plugins/cassette-skills-codex/` is the **Codex edition** of the skills-only plugin, for OpenAI's plugin directory (ZIP upload in its portal). It
+  uses OpenAI's portable manifest (`plugin.json` at the root, settings under `extensions.com.openai`) and must hold no MCP server, scripts or package
+  files. Its skill text is the text of `plugins/cassette-skills/skills/*/SKILL.md` with only the front matter changed (`name` and `description`), and
+  a test fails when the two drift, so edit the Claude edition's skill and copy the body across. Do not add a `.agents/plugins/marketplace.json` at the
+  repository root: Codex prefers it over `.claude-plugin/marketplace.json` and would stop offering the other two plugins. `python scripts/check_codex_bundle.py plugins/cassette-skills-codex`
+  checks the folder against OpenAI's rules (`--zip out.zip` also writes the ZIP the portal takes); CI runs it. When you bump the version, bump its `plugin.json` too.
+  The rules and their sources are in Part 2 of [docs/directory-submission.md](docs/directory-submission.md).
 
 Rules for the full plugin:
 

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Compare"
+  short_description: "Write a comparability note for two or more screens"
+policy:
+  # Runs only when asked for by name, like a command.
+  allow_implicit_invocation: false
